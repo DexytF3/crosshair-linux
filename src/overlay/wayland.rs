@@ -64,7 +64,7 @@ fn logical_size(info: &smithay_client_toolkit::output::OutputInfo, scale: i32) -
     (1920, 1080)
 }
 
-fn display_from_output(
+pub(crate) fn display_from_output(
     info: &smithay_client_toolkit::output::OutputInfo,
     index: usize,
     primary: bool,
@@ -86,6 +86,12 @@ fn display_from_output(
         .logical_position
         .or(Some(info.location))
         .unwrap_or((0, 0));
+    let refresh_hz = info
+        .modes
+        .iter()
+        .find(|mode| mode.current)
+        .map(|mode| mode.refresh_rate as f32 / 1000.0)
+        .unwrap_or(0.0);
     DisplayInfo {
         id: format!("wayland:{}", info.id),
         name,
@@ -95,6 +101,7 @@ fn display_from_output(
         height: u32::try_from(height).unwrap_or(1080),
         primary,
         scale,
+        refresh_hz,
     }
 }
 

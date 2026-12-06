@@ -96,21 +96,85 @@ impl Default for Position {
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
     #[default]
+    Cream,
+    Light,
     Dark,
     Amoled,
-    Light,
 }
 
 impl Theme {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Dark => "Dark",
-            Self::Amoled => "AMOLED dark",
+            Self::Cream => "Cream",
             Self::Light => "Light",
+            Self::Dark => "Dark",
+            Self::Amoled => "AMOLED",
         }
     }
 
-    pub const ALL: [Theme; 3] = [Theme::Dark, Theme::Amoled, Theme::Light];
+    pub const ALL: [Theme; 4] = [Theme::Cream, Theme::Light, Theme::Dark, Theme::Amoled];
+}
+
+/// Corner used by the floating FPS counter.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum FpsCorner {
+    #[default]
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl FpsCorner {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::TopLeft => "Top left",
+            Self::TopRight => "Top right",
+            Self::BottomLeft => "Bottom left",
+            Self::BottomRight => "Bottom right",
+        }
+    }
+
+    pub fn glyph(self) -> &'static str {
+        match self {
+            Self::TopLeft => "↖",
+            Self::TopRight => "↗",
+            Self::BottomLeft => "↙",
+            Self::BottomRight => "↘",
+        }
+    }
+
+    pub const ALL: [FpsCorner; 4] = [
+        FpsCorner::TopLeft,
+        FpsCorner::TopRight,
+        FpsCorner::BottomLeft,
+        FpsCorner::BottomRight,
+    ];
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct FpsMonitor {
+    pub enabled: bool,
+    pub corner: FpsCorner,
+    pub opacity: f32,
+}
+
+impl Default for FpsMonitor {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            corner: FpsCorner::TopLeft,
+            opacity: 0.85,
+        }
+    }
+}
+
+impl FpsMonitor {
+    pub fn clamped_opacity(&self) -> f32 {
+        self.opacity.clamp(0.2, 1.0)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -124,6 +188,7 @@ pub struct Config {
     pub theme: Theme,
     pub toggle_hotkey: String,
     pub custom_dir: Option<String>,
+    pub fps: FpsMonitor,
 }
 
 impl Default for Config {
@@ -137,6 +202,7 @@ impl Default for Config {
             theme: Theme::default(),
             toggle_hotkey: DEFAULT_TOGGLE_HOTKEY.to_string(),
             custom_dir: None,
+            fps: FpsMonitor::default(),
         }
     }
 }
@@ -154,6 +220,8 @@ pub struct DisplayInfo {
     pub primary: bool,
     /// Wayland output scale (1 on X11).
     pub scale: i32,
+    /// Current mode refresh rate in Hz, when the backend can report it.
+    pub refresh_hz: f32,
 }
 
 impl DisplayInfo {

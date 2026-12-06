@@ -41,12 +41,42 @@ fn atom_name(conn: &RustConnection, atom: xproto::Atom) -> Option<String> {
     (!name.is_empty()).then_some(name)
 }
 
+fn output_refresh(
+    conn: &RustConnection,
+    output: randr::Output,
+    resources: &randr::GetScreenResourcesCurrentReply,
+) -> Option<f32> {
+    let output_info = randr::get_output_info(conn, output, resources.config_timestamp)
+        .ok()?
+        .reply()
+        .ok()?;
+    if output_info.crtc == x11rb::NONE {
+        return None;
+    }
+    let crtc = randr::get_crtc_info(conn, output_info.crtc, resources.config_timestamp)
+        .ok()?
+        .reply()
+        .ok()?;
+    if crtc.mode == x11rb::NONE {
+        return None;
+    }
+    let mode = resources.modes.iter().find(|mode| mode.id == crtc.mode)?;
+    let pixels = f64::from(mode.htotal) * f64::from(mode.vtotal);
+    if pixels <= 0.0 {
+        return None;
+    }
+    Some((f64::from(mode.dot_clock) / pixels) as f32)
+}
+
 pub fn list_displays() -> Result<Vec<DisplayInfo>, String> {
     let (conn, screen_num) =
         x11rb::connect(None).map_err(|e| format!("connect to X11: {e}"))?;
     let screen = &conn.setup().roots[screen_num];
     let root = screen.root;
     let mut displays = Vec::new();
+    let resources = randr::get_screen_resources_current(&conn, root)
+        .ok()
+        .and_then(|cookie| cookie.reply().ok());
 
     if let Ok(reply) = randr::get_monitors(&conn, root, true)
         .map_err(|e| e.to_string())
@@ -59,6 +89,14 @@ pub fn list_displays() -> Result<Vec<DisplayInfo>, String> {
             if displays.iter().any(|d: &DisplayInfo| d.id == id) {
                 id = format!("{name} ({index})");
             }
+            let refresh_hz = resources
+                .as_ref()
+                .and_then(|resources| {
+                    monitor.outputs.iter().find_map(|output| {
+                        output_refresh(&conn, *output, resources)
+                    })
+                })
+                .unwrap_or(0.0);
             displays.push(DisplayInfo {
                 id,
                 name,
@@ -68,6 +106,7 @@ pub fn list_displays() -> Result<Vec<DisplayInfo>, String> {
                 height: u32::from(monitor.height),
                 primary: monitor.primary,
                 scale: 1,
+                refresh_hz,
             });
         }
     }
@@ -82,6 +121,7 @@ pub fn list_displays() -> Result<Vec<DisplayInfo>, String> {
             height: u32::from(screen.height_in_pixels),
             primary: true,
             scale: 1,
+            refresh_hz: 0.0,
         });
     }
 

@@ -21,6 +21,40 @@ pub struct Palette {
 
 pub fn palette(theme: Theme) -> Palette {
     match theme {
+        Theme::Cream => Palette {
+            bg: "#f2efe4",
+            bg2: "#e7e6d8",
+            card: "#ffffff",
+            card_alt: "#f6f3e9",
+            border: "#e7e2d3",
+            border_strong: "#d8d1bf",
+            text: "#2b2723",
+            muted: "#7c7467",
+            accent: "#c05a32",
+            on_accent: "#fff8f0",
+            accent_soft: "#f6e4da",
+            danger: "#b3402a",
+            green: "#5f7a4e",
+            checker_a: "#eeeadc",
+            checker_b: "#e5e0d0",
+        },
+        Theme::Light => Palette {
+            bg: "#f5f3fb",
+            bg2: "#ece9f6",
+            card: "#ffffff",
+            card_alt: "#f8f6fe",
+            border: "#ded9ee",
+            border_strong: "#c6bfdf",
+            text: "#1d1a2a",
+            muted: "#69647e",
+            accent: "#6d5bd0",
+            on_accent: "#ffffff",
+            accent_soft: "#eee9fb",
+            danger: "#dc2626",
+            green: "#5f7a4e",
+            checker_a: "#f0edf8",
+            checker_b: "#eae6f4",
+        },
         Theme::Dark => Palette {
             bg: "#1d1c2a",
             bg2: "#232132",
@@ -32,7 +66,7 @@ pub fn palette(theme: Theme) -> Palette {
             muted: "#a9a5c2",
             accent: "#b7aee4",
             on_accent: "#1d1c2a",
-            accent_soft: "rgba(183, 174, 228, 0.16)",
+            accent_soft: "#332f49",
             danger: "#f28b8b",
             green: "#b7aee4",
             checker_a: "#262435",
@@ -49,28 +83,11 @@ pub fn palette(theme: Theme) -> Palette {
             muted: "#948fae",
             accent: "#c0b7ec",
             on_accent: "#14111f",
-            accent_soft: "rgba(192, 183, 236, 0.12)",
+            accent_soft: "#1c1929",
             danger: "#f28b8b",
             green: "#c0b7ec",
             checker_a: "#060509",
             checker_b: "#0b0912",
-        },
-        Theme::Light => Palette {
-            bg: "#f5f3fb",
-            bg2: "#ece9f6",
-            card: "#ffffff",
-            card_alt: "#f8f6fe",
-            border: "#ded9ee",
-            border_strong: "#c6bfdf",
-            text: "#1d1a2a",
-            muted: "#69647e",
-            accent: "#6d5bd0",
-            on_accent: "#ffffff",
-            accent_soft: "rgba(109, 91, 208, 0.12)",
-            danger: "#dc2626",
-            green: "#6d5bd0",
-            checker_a: "#f0edf8",
-            checker_b: "#eae6f4",
         },
     }
 }
@@ -87,6 +104,10 @@ pub fn apply(provider: &gtk4::CssProvider, theme: Theme) {
             theme,
             Theme::Dark | Theme::Amoled
         ));
+        // GTK's own font name is the most reliable way to pick a family: the
+        // desktop theme can outrank universal CSS selectors. Sizes still come
+        // from the stylesheet below.
+        settings.set_gtk_font_name(Some("Comfortaa 10"));
     }
     let css = css(theme);
     provider.load_from_data(&css);
@@ -105,10 +126,10 @@ pub fn css(theme: Theme) -> String {
 @define-color window_fg_color {text};
 @define-color view_bg_color {bg2};
 @define-color view_fg_color {text};
-@define-color headerbar_bg_color {card};
+@define-color headerbar_bg_color {bg};
 @define-color headerbar_fg_color {text};
-@define-color headerbar_border_color {border};
-@define-color headerbar_backdrop_color {card};
+@define-color headerbar_border_color {bg};
+@define-color headerbar_backdrop_color {bg};
 @define-color card_bg_color {card};
 @define-color card_fg_color {text};
 @define-color popover_bg_color {card};
@@ -124,7 +145,21 @@ pub fn css(theme: Theme) -> String {
     text-shadow: none;
 }}
 
-window {{
+window,
+window.background,
+headerbar,
+popover,
+label,
+button,
+entry,
+spinbutton,
+dropdown,
+menubutton {{
+    font-family: "Comfortaa", "Quicksand", "Nunito", "Cantarell", sans-serif;
+}}
+
+window,
+window.background {{
     background-color: {bg};
     background-image: none;
     color: {text};
@@ -133,7 +168,7 @@ window {{
 
 /* GTK takes most widget text colors from the desktop theme, which may be a
    dark theme even when the user picks our light palette. Own the text color
-   explicitly so all three palettes stay readable. */
+   explicitly so all palettes stay readable. */
 label,
 button,
 entry,
@@ -149,52 +184,26 @@ tooltip label {{
     color: {text};
 }}
 
-/* Give buttons a clear surface and border in every palette. Flat and
-   title-bar buttons keep the platform look. */
-button:not(.titlebutton) {{
-    background-color: {card_alt};
+/* ------------------------------------------------------------------ */
+/* Window chrome                                                       */
+/* ------------------------------------------------------------------ */
+
+headerbar,
+headerbar.app-header {{
+    background-color: {bg};
     background-image: none;
-    border: 1px solid {border_strong};
-    border-radius: 25px;
-    box-shadow: none;
-    min-height: 24px;
-    padding: 4px 10px;
-}}
-
-button:not(.titlebutton):hover {{
-    background-color: {bg2};
-    border-color: {accent};
-}}
-
-button:not(.titlebutton):active {{
-    background-color: {accent_soft};
-    border-color: {accent};
-}}
-
-button:disabled {{
-    color: {muted};
-    background-color: {card_alt};
-    border-color: {border};
-}}
-
-/* Let the desktop GTK theme draw its own close/minimize/maximize buttons. */
-button.titlebutton {{
-    background-color: transparent;
     border: none;
+    border-bottom: none;
     box-shadow: none;
+    min-height: 46px;
+    padding: 2px 8px;
+}}
+
+headerbar windowtitle {{
     padding: 0;
-    min-width: 16px;
-    min-height: 16px;
 }}
 
-button.titlebutton:hover,
-button.titlebutton:active {{
-    background-color: transparent;
-    border: none;
-    box-shadow: none;
-}}
-
-/* Mac-style traffic lights, matching the desktop theme's window buttons. */
+/* Mac-style traffic lights, kept in a quiet strip above the page title. */
 headerbar .window-button {{
     min-width: 14px;
     min-height: 14px;
@@ -228,30 +237,8 @@ headerbar .window-button.maximize {{
     background-color: #28c840;
 }}
 
-button.flat,
-button.image-button {{
-    background-color: transparent;
-    background-image: none;
-    border-color: transparent;
-    border-radius: 25px;
-    box-shadow: none;
-}}
-
-headerbar {{
-    background-color: {card};
-    background-image: none;
-    border-bottom: 1px solid {border};
-    border-radius: 25px 25px 0 0;
-    box-shadow: none;
-    min-height: 52px;
-}}
-
-headerbar windowtitle {{
-    padding: 0;
-}}
-
 .brand-title {{
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 700;
     color: {text};
 }}
@@ -259,86 +246,294 @@ headerbar windowtitle {{
 .brand-sub {{
     font-size: 11px;
     color: {muted};
+    font-weight: 400;
 }}
 
-.about-title {{
-    font-size: 18px;
+/* ------------------------------------------------------------------ */
+/* Page structure                                                      */
+/* ------------------------------------------------------------------ */
+
+.page-title {{
+    font-size: 34px;
     font-weight: 700;
     color: {text};
 }}
 
-.about-text {{
-    font-size: 12px;
-    color: {text};
-}}
-
-.about-emphasis {{
-    font-size: 12px;
-    font-weight: 600;
-    color: {text};
-}}
-
-.license-text {{
-    font-family: monospace;
-    font-size: 10px;
+.page-sub {{
+    font-size: 13px;
     color: {muted};
+    font-weight: 400;
 }}
 
-.card {{
+.section-label {{
+    font-size: 14px;
+    font-weight: 700;
+    color: {accent};
+    letter-spacing: 0.6px;
+    margin-top: 10px;
+    margin-bottom: 0;
+}}
+
+.section-stack {{
+    margin-bottom: 4px;
+}}
+
+.row-card {{
     background-color: {card};
     background-image: none;
-    border: 1px solid {border};
-    border-radius: 25px;
-    padding: 16px;
+    border: 1px solid transparent;
+    border-radius: 26px;
+    padding: 14px 18px;
     box-shadow: none;
 }}
 
-.card-title {{
-    font-size: 11px;
+.row-card:hover {{
+    border-color: {border};
+}}
+
+.row-title {{
+    font-size: 16px;
     font-weight: 700;
-    color: {muted};
-    letter-spacing: 1px;
-}}
-
-.hint {{
-    font-size: 12px;
-    color: {muted};
-}}
-
-.mono {{
-    font-family: monospace;
-}}
-
-.status-pill {{
-    font-size: 11px;
-    font-weight: 700;
-    padding: 3px 10px;
-    border-radius: 999px;
-    border: 1px solid {border_strong};
     color: {text};
-    background-color: {card_alt};
 }}
 
-.status-pill.on {{
-    color: {on_accent};
-    background-color: {accent};
-    border-color: {accent};
+.row-sub {{
+    font-size: 11px;
+    font-weight: 400;
+    color: {muted};
 }}
 
-switch {{
-    background-color: {card_alt};
-    background-image: none;
-    border: 1px solid {border_strong};
+.row-icon {{
+    min-width: 42px;
+    min-height: 42px;
     border-radius: 999px;
-    box-shadow: none;
+    background-color: {accent_soft};
+    background-image: none;
+    color: {accent};
 }}
 
-switch > slider {{
-    background-color: {text};
+.row-icon image {{
+    color: {accent};
+    -gtk-icon-size: 20px;
+}}
+
+.chevron {{
+    color: {muted};
+    font-size: 18px;
+    font-weight: 700;
+}}
+
+.value-pill {{
+    background-color: {bg2};
+    background-image: none;
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: {text};
+}}
+
+.hz-badge {{
+    background-color: {accent_soft};
+    background-image: none;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: {accent};
+}}
+
+.slider-head {{
+    padding: 2px 0 8px 0;
+}}
+
+.slider-title {{
+    font-size: 15px;
+    font-weight: 700;
+    color: {text};
+}}
+
+.slider-row {{
+    padding: 6px 0 8px 0;
+}}
+
+/* ------------------------------------------------------------------ */
+/* Segmented controls & pill navigation                                */
+/* ------------------------------------------------------------------ */
+
+.segmented {{
+    background-color: {bg2};
+    background-image: none;
+    border-radius: 999px;
+    padding: 4px;
+}}
+
+.segment-button {{
+    background-color: transparent;
     background-image: none;
     border: none;
     border-radius: 999px;
     box-shadow: none;
+    color: {muted};
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 12px;
+    min-height: 24px;
+}}
+
+.segment-button:hover {{
+    color: {text};
+    background-color: transparent;
+}}
+
+.segment-button:checked,
+.segment-button.active {{
+    background-color: {accent};
+    background-image: none;
+    border: none;
+    color: {on_accent};
+}}
+
+.segment-button:checked label,
+.segment-button.active label {{
+    color: {on_accent};
+}}
+
+.pill-nav {{
+    background-color: {accent};
+    background-image: none;
+    border-radius: 999px;
+    padding: 6px;
+    box-shadow: none;
+}}
+
+.pill-nav button {{
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 999px;
+    box-shadow: none;
+    color: {on_accent};
+    padding: 6px 16px;
+    min-height: 28px;
+}}
+
+.pill-nav button:hover {{
+    background-color: alpha({on_accent}, 0.18);
+}}
+
+.pill-nav button.active,
+.pill-nav button:checked {{
+    background-color: {on_accent};
+    color: {accent};
+}}
+
+.pill-nav button.active label,
+.pill-nav button:checked label,
+.pill-nav button.active image,
+.pill-nav button:checked image {{
+    color: {accent};
+}}
+
+.pill-nav button image {{
+    color: {on_accent};
+    -gtk-icon-size: 18px;
+}}
+
+.pill-nav .pill-label {{
+    font-size: 14px;
+    font-weight: 700;
+}}
+
+.pill-nav .pill-icon {{
+    padding: 6px 12px;
+}}
+
+/* ------------------------------------------------------------------ */
+/* Buttons, entries, sliders                                           */
+/* ------------------------------------------------------------------ */
+
+button {{
+    background-color: {card_alt};
+    background-image: none;
+    border: 1px solid {border_strong};
+    border-radius: 999px;
+    box-shadow: none;
+    min-height: 24px;
+    padding: 6px 14px;
+    font-weight: 700;
+}}
+
+button:hover {{
+    background-color: {bg2};
+    border-color: {accent};
+}}
+
+button:active {{
+    background-color: {accent_soft};
+    border-color: {accent};
+}}
+
+button:disabled {{
+    color: {muted};
+    background-color: {card_alt};
+    border-color: {border};
+}}
+
+button.flat,
+button.image-button {{
+    background-color: transparent;
+    background-image: none;
+    border-color: transparent;
+    border-radius: 999px;
+    box-shadow: none;
+}}
+
+button.suggested-action {{
+    background-color: {accent};
+    color: {on_accent};
+    border-color: {accent};
+}}
+
+button.suggested-action label {{
+    color: {on_accent};
+}}
+
+.ghost-button {{
+    background-color: transparent;
+    border-color: transparent;
+    color: {accent};
+}}
+
+.ghost-button:hover {{
+    background-color: {accent_soft};
+    border-color: transparent;
+}}
+
+.toolbar-button {{
+    padding: 5px 12px;
+    min-height: 24px;
+}}
+
+switch {{
+    background-color: {bg2};
+    background-image: none;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    box-shadow: none;
+    min-width: 48px;
+    min-height: 28px;
+}}
+
+switch > slider {{
+    background-color: {card};
+    background-image: none;
+    border: none;
+    border-radius: 999px;
+    box-shadow: none;
+    min-width: 22px;
+    min-height: 22px;
+    margin: 2px;
 }}
 
 switch:checked {{
@@ -361,12 +556,12 @@ scale {{
 }}
 
 scale > trough {{
-    background-color: {border};
+    background-color: {bg2};
     background-image: none;
     border: none;
     border-radius: 999px;
     box-shadow: none;
-    min-height: 4px;
+    min-height: 8px;
     margin: 0;
 }}
 
@@ -376,48 +571,29 @@ scale > trough > highlight {{
     border: none;
     border-radius: 999px;
     box-shadow: none;
-    min-height: 4px;
+    min-height: 8px;
     margin: 0;
 }}
 
 scale > trough > slider {{
-    background-color: {text};
+    background-color: {accent};
     background-image: none;
-    border: 1px solid {border_strong};
+    border: 2px solid {card};
     border-radius: 999px;
     box-shadow: none;
-    min-width: 14px;
-    min-height: 14px;
+    min-width: 18px;
+    min-height: 18px;
     margin: 0;
 }}
 
 entry,
 spinbutton {{
-    background-color: {card_alt};
+    background-color: {bg2};
     background-image: none;
-    border: 1px solid {border_strong};
-    border-radius: 25px;
+    border: 1px solid transparent;
+    border-radius: 16px;
     box-shadow: none;
-}}
-
-progressbar > trough > progress {{
-    background-color: {accent};
-}}
-
-checkbutton > check:checked,
-checkbutton > check:indeterminate,
-radiobutton > radio:checked {{
-    background-color: {accent};
-    color: {on_accent};
-}}
-
-button.suggested-action {{
-    background-color: {accent};
-    color: {on_accent};
-}}
-
-button.suggested-action label {{
-    color: {on_accent};
+    padding: 5px 10px;
 }}
 
 entry:focus-within,
@@ -425,44 +601,75 @@ spinbutton:focus-within {{
     border-color: {accent};
 }}
 
-popover > contents,
-popover.menu > contents {{
+.mono {{
+    font-family: "JetBrains Mono", "Fira Code", monospace;
+    font-weight: 400;
+}}
+
+/* ------------------------------------------------------------------ */
+/* Cards, previews, gallery                                            */
+/* ------------------------------------------------------------------ */
+
+.card {{
     background-color: {card};
     background-image: none;
-    border: 1px solid {border};
-    border-radius: 25px;
+    border: 1px solid transparent;
+    border-radius: 26px;
+    padding: 16px;
     box-shadow: none;
 }}
 
-scrollbar {{
-    background-color: transparent;
-    background-image: none;
+.card-title {{
+    font-size: 12px;
+    font-weight: 700;
+    color: {muted};
+    letter-spacing: 1px;
 }}
 
-scrollbar slider {{
-    background-color: {border_strong};
-    background-image: none;
+.hint {{
+    font-size: 11px;
+    font-weight: 400;
+    color: {muted};
+}}
+
+.status-pill {{
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
     border-radius: 999px;
-    min-width: 6px;
-    min-height: 6px;
+    border: 1px solid {border_strong};
+    color: {text};
+    background-color: {card_alt};
+}}
+
+.status-pill.on {{
+    color: {on_accent};
+    background-color: {accent};
+    border-color: {accent};
 }}
 
 .preview-stage {{
     background-color: {bg2};
     background-image: none;
-    border: 1px solid {border};
-    border-radius: 25px;
+    border: none;
+    border-radius: 22px;
     box-shadow: none;
 }}
 
+.preview-caption {{
+    font-size: 11px;
+    color: {muted};
+    font-weight: 400;
+}}
+
 .tile {{
-    min-width: 52px;
-    min-height: 52px;
-    padding: 6px;
+    min-width: 54px;
+    min-height: 54px;
+    padding: 7px;
     background-color: {card_alt};
     background-image: none;
     border: 1px solid {border};
-    border-radius: 25px;
+    border-radius: 20px;
     box-shadow: none;
 }}
 
@@ -474,12 +681,12 @@ scrollbar slider {{
 .tile.selected {{
     background-color: {accent_soft};
     border: 2px solid {accent};
-    padding: 5px;
+    padding: 6px;
 }}
 
 .display-card {{
-    padding: 10px 12px;
-    border-radius: 25px;
+    padding: 10px 14px;
+    border-radius: 20px;
     background-color: {card_alt};
     background-image: none;
     border: 1px solid {border};
@@ -493,23 +700,24 @@ scrollbar slider {{
 .display-card.selected {{
     background-color: {accent_soft};
     border: 2px solid {accent};
-    padding: 9px 11px;
+    padding: 9px 13px;
 }}
 
 .display-name {{
-    font-weight: 600;
+    font-weight: 700;
     font-size: 13px;
 }}
 
 .display-res {{
     font-size: 11px;
+    font-weight: 400;
     color: {muted};
 }}
 
 .badge {{
     font-size: 10px;
     font-weight: 700;
-    padding: 1px 6px;
+    padding: 1px 8px;
     border-radius: 999px;
     background-color: {accent_soft};
     color: {accent};
@@ -517,27 +725,28 @@ scrollbar slider {{
 
 .footer {{
     color: {muted};
-    font-size: 12px;
-    padding: 2px 4px 10px 4px;
+    font-size: 11px;
+    font-weight: 400;
+    padding: 4px 6px 96px 6px;
+}}
+
+.footer link {{
+    color: {accent};
 }}
 
 .notice {{
-    background-color: {card_alt};
+    background-color: {card};
     background-image: none;
     border: 1px solid {border};
-    border-radius: 25px;
+    border-radius: 20px;
     box-shadow: none;
-    padding: 9px 12px;
+    padding: 10px 14px;
 }}
 
 .notice button {{
     min-height: 22px;
     min-width: 22px;
     padding: 2px;
-}}
-
-.footer link {{
-    color: {accent};
 }}
 
 .danger {{
@@ -559,48 +768,33 @@ scrollbar slider {{
     color: {green};
 }}
 
-.preview-caption {{
-    font-size: 11px;
-    color: {muted};
-}}
+/* ------------------------------------------------------------------ */
+/* About / designer / misc                                             */
+/* ------------------------------------------------------------------ */
 
-.segmented {{
-    border-radius: 25px;
-}}
-
-.segment-button {{
-    background-color: transparent;
-    background-image: none;
-    border-color: transparent;
-    border-radius: 25px;
-    box-shadow: none;
+.about-title {{
+    font-size: 22px;
+    font-weight: 700;
     color: {text};
-    padding: 6px 12px;
 }}
 
-.segment-button:hover {{
-    background-color: {card_alt};
+.about-text {{
+    font-size: 12px;
+    font-weight: 400;
+    color: {text};
 }}
 
-.segment-button.active {{
-    background-color: {accent};
-    background-image: none;
-    border-color: {accent};
-    color: {on_accent};
+.about-emphasis {{
+    font-size: 12px;
+    font-weight: 700;
+    color: {text};
 }}
 
-.segment-button.active label {{
-    color: {on_accent};
-}}
-
-.segment-button.active:hover {{
-    background-color: {accent};
-    border-color: {accent};
-}}
-
-.toolbar-button {{
-    padding: 4px 9px;
-    min-height: 24px;
+.license-text {{
+    font-family: "JetBrains Mono", "Fira Code", monospace;
+    font-size: 10px;
+    font-weight: 400;
+    color: {muted};
 }}
 
 .entry-invalid {{
@@ -612,9 +806,37 @@ scrollbar slider {{
     border-spacing: 8px;
 }}
 
-.about-title {{
-    font-size: 20px;
-    font-weight: 700;
+popover > contents,
+popover.menu > contents {{
+    background-color: {card};
+    background-image: none;
+    border: 1px solid {border};
+    border-radius: 22px;
+    box-shadow: none;
+}}
+
+scrollbar {{
+    background-color: transparent;
+    background-image: none;
+}}
+
+scrollbar slider {{
+    background-color: {border_strong};
+    background-image: none;
+    border-radius: 999px;
+    min-width: 6px;
+    min-height: 6px;
+}}
+
+checkbutton > check:checked,
+checkbutton > check:indeterminate,
+radiobutton > radio:checked {{
+    background-color: {accent};
+    color: {on_accent};
+}}
+
+progressbar > trough > progress {{
+    background-color: {accent};
 }}
 "#,
         bg = p.bg,

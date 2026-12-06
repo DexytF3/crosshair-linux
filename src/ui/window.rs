@@ -1,12 +1,13 @@
-//! Main settings window, built with standard GTK4 widgets and a custom CSS
-//! theme. The layout is intentionally two-column so it feels like a native
-//! desktop preferences dialog rather than a web page.
+//! Main settings window.
+//!
+//! The layout follows a warm, single-column "settings sheet": a large page
+//! title, terracotta section labels, rounded white rows with icon discs, and a
+//! floating pill at the bottom for the overlay toggle and About. Everything is
+//! plain GTK4: no images, no blur, and no animations.
 
 use crate::app::Controller;
 use crate::assets;
-use crate::model::{
-    DisplayInfo, PositionMode, Theme, APP_NAME, APP_VERSION,
-};
+use crate::model::{DisplayInfo, FpsCorner, PositionMode, Theme, APP_NAME, APP_VERSION};
 use crate::overlay::Backend;
 use crate::ui::designer;
 use crate::ui::gallery::{self, ThumbCache};
@@ -21,8 +22,8 @@ pub struct Ui {
     pub sync: Rc<Cell<bool>>,
     pub thumb_cache: ThumbCache,
 
-    pub status_pill: gtk4::Label,
-    pub enable_switch: gtk4::Switch,
+    pub overlay_toggle: gtk4::ToggleButton,
+    pub theme_buttons: RefCell<Vec<(Theme, gtk4::ToggleButton)>>,
 
     pub preview_picture: gtk4::Picture,
     pub preview_caption: gtk4::Label,
@@ -60,7 +61,12 @@ pub struct Ui {
     pub offset_y_label: gtk4::Label,
     pub position_hint: gtk4::Label,
 
-    pub theme_dropdown: gtk4::DropDown,
+    pub fps_switch: gtk4::Switch,
+    pub fps_corner_buttons: RefCell<Vec<(FpsCorner, gtk4::ToggleButton)>>,
+    pub fps_opacity_scale: gtk4::Scale,
+    pub fps_opacity_value: gtk4::Label,
+    pub fps_hz_label: gtk4::Label,
+
     pub tray_switch: gtk4::Switch,
     pub hotkey_entry: gtk4::Entry,
     pub hotkey_apply: gtk4::Button,
@@ -89,48 +95,99 @@ fn window_button(class: &str, glyph: &str, tooltip: &str) -> gtk4::Button {
     button
 }
 
-fn keyed_grid() -> gtk4::Grid {
-    let grid = gtk4::Grid::new();
-    grid.set_column_spacing(12);
-    grid.set_row_spacing(10);
-    grid.set_hexpand(true);
-    grid
+fn section_label(text: &str) -> gtk4::Label {
+    let label = gtk4::Label::new(Some(text));
+    label.set_xalign(0.0);
+    label.add_css_class("section-label");
+    label
 }
 
-fn card(title: &str) -> (gtk4::Box, gtk4::Box) {
-    let outer = gtk4::Box::new(gtk4::Orientation::Vertical, 10);
-    outer.add_css_class("card");
-    let heading = gtk4::Label::new(Some(title));
-    heading.set_xalign(0.0);
-    heading.add_css_class("card-title");
-    outer.append(&heading);
-    let content = gtk4::Box::new(gtk4::Orientation::Vertical, 10);
-    outer.append(&content);
-    (outer, content)
+fn row_card() -> gtk4::Box {
+    let card = gtk4::Box::new(gtk4::Orientation::Vertical, 10);
+    card.add_css_class("row-card");
+    card
 }
 
-fn attach_slider(
-    grid: &gtk4::Grid,
-    row: i32,
+fn icon_disc(icon: &str) -> gtk4::Box {
+    let disc = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    disc.add_css_class("row-icon");
+    disc.set_halign(gtk4::Align::Center);
+    disc.set_valign(gtk4::Align::Center);
+    let image = gtk4::Image::from_icon_name(icon);
+    image.set_pixel_size(20);
+    disc.append(&image);
+    disc
+}
+
+/// A row with an icon disc, a title, and an optional subtitle. The returned
+/// text box is not needed by callers today, so only the row is returned.
+fn setting_row(icon: &str, title: &str, subtitle: Option<&str>) -> gtk4::Box {
+    let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 14);
+    row.set_valign(gtk4::Align::Center);
+    row.append(&icon_disc(icon));
+
+    let text = gtk4::Box::new(gtk4::Orientation::Vertical, 2);
+    text.set_hexpand(true);
+    text.set_valign(gtk4::Align::Center);
+    let title_label = gtk4::Label::new(Some(title));
+    title_label.set_xalign(0.0);
+    title_label.add_css_class("row-title");
+    text.append(&title_label);
+    if let Some(subtitle) = subtitle {
+        let sub = gtk4::Label::new(Some(subtitle));
+        sub.set_xalign(0.0);
+        sub.set_wrap(true);
+        sub.add_css_class("row-sub");
+        text.append(&sub);
+    }
+    row.append(&text);
+    row
+}
+
+fn switch_row(
+    icon: &str,
     title: &str,
-    min: f64,
-    max: f64,
-    step: f64,
-) -> (gtk4::Scale, gtk4::Label) {
-    grid.attach(&field_label(title), 0, row, 1, 1);
-    let scale = gtk4::Scale::with_range(gtk4::Orientation::Horizontal, min, max, step);
-    scale.set_draw_value(false);
-    scale.set_hexpand(true);
-    scale.set_valign(gtk4::Align::Center);
-    let value = gtk4::Label::new(None);
-    value.set_width_chars(5);
-    value.set_xalign(1.0);
-    value.add_css_class("hint");
-    let row_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 10);
-    row_box.append(&scale);
-    row_box.append(&value);
-    grid.attach(&row_box, 1, row, 1, 1);
-    (scale, value)
+    subtitle: &str,
+    switch: &gtk4::Switch,
+) -> gtk4::Box {
+    let row = setting_row(icon, title, Some(subtitle));
+    switch.set_valign(gtk4::Align::Center);
+    row.append(switch);
+    row
+}
+
+fn heading(title: &str, subtitle: Option<&str>) -> gtk4::Box {
+    let box_ = gtk4::Box::new(gtk4::Orientation::Vertical, 2);
+    let label = gtk4::Label::new(Some(title));
+    label.set_xalign(0.0);
+    label.add_css_class("row-title");
+    box_.append(&label);
+    if let Some(subtitle) = subtitle {
+        let sub = gtk4::Label::new(Some(subtitle));
+        sub.set_xalign(0.0);
+        sub.set_wrap(true);
+        sub.add_css_class("row-sub");
+        box_.append(&sub);
+    }
+    box_
+}
+
+fn slider_row(title: &str, scale: &gtk4::Scale, value: &gtk4::Label) -> gtk4::Box {
+    let container = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    container.add_css_class("slider-row");
+    let head = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
+    head.add_css_class("slider-head");
+    head.set_valign(gtk4::Align::Center);
+    let label = gtk4::Label::new(Some(title));
+    label.set_xalign(0.0);
+    label.set_hexpand(true);
+    label.add_css_class("slider-title");
+    value.add_css_class("value-pill");
+    head.append(&label);
+    head.append(value);
+    container.append(&head);
+    container.append(scale);
+    container
 }
 
 fn preview_stage(stage_height: i32, picture_size: i32) -> (gtk4::Overlay, gtk4::Picture) {
@@ -139,30 +196,10 @@ fn preview_stage(stage_height: i32, picture_size: i32) -> (gtk4::Overlay, gtk4::
     overlay.set_halign(gtk4::Align::Fill);
     overlay.set_height_request(stage_height);
 
-    let checker = gtk4::DrawingArea::new();
-    checker.set_draw_func(|_, cr, width, height| {
-        let width = width as usize;
-        let height = height as usize;
-        let cell = 14usize;
-        for y in (0..height).step_by(cell) {
-            for x in (0..width).step_by(cell) {
-                let even = ((x / cell) + (y / cell)) % 2 == 0;
-                let level = if even { 0.08 } else { 0.11 };
-                let x_i32 = x as i32;
-                let y_i32 = y as i32;
-                let cell_i32 = cell as i32;
-                cr.set_source_rgb(level, level, level);
-                cr.rectangle(
-                    f64::from(x_i32),
-                    f64::from(y_i32),
-                    f64::from(cell_i32),
-                    f64::from(cell_i32),
-                );
-                let _ = cr.fill();
-            }
-        }
-    });
-    overlay.set_child(Some(&checker));
+    let base = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    base.set_hexpand(true);
+    base.set_vexpand(true);
+    overlay.set_child(Some(&base));
 
     let picture = gtk4::Picture::new();
     picture.set_can_shrink(true);
@@ -174,6 +211,33 @@ fn preview_stage(stage_height: i32, picture_size: i32) -> (gtk4::Overlay, gtk4::
     (overlay, picture)
 }
 
+fn segmented(buttons: &[&gtk4::ToggleButton]) -> gtk4::Box {
+    let box_ = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+    box_.add_css_class("segmented");
+    for button in buttons {
+        button.set_hexpand(true);
+        button.add_css_class("segment-button");
+        box_.append(*button);
+    }
+    box_
+}
+
+fn make_scale(min: f64, max: f64, step: f64) -> gtk4::Scale {
+    let scale = gtk4::Scale::with_range(gtk4::Orientation::Horizontal, min, max, step);
+    scale.set_draw_value(false);
+    scale.set_hexpand(true);
+    scale.set_valign(gtk4::Align::Center);
+    scale
+}
+
+fn value_label() -> gtk4::Label {
+    let label = gtk4::Label::new(None);
+    label.set_width_chars(5);
+    label.set_xalign(1.0);
+    label.add_css_class("value-pill");
+    label
+}
+
 pub fn build(
     app: &gtk4::Application,
     controller: &Controller,
@@ -183,11 +247,11 @@ pub fn build(
         .application(app)
         .title(APP_NAME)
         .icon_name(crate::model::APP_ID)
-        .default_width(1040)
-        .default_height(960)
+        .default_width(640)
+        .default_height(930)
         .build();
     window.set_hide_on_close(true);
-    window.set_size_request(780, 560);
+    window.set_size_request(480, 560);
 
     // Escape leaves full screen: GTK hides the title bar while full screen, so
     // the traffic-light button is not reachable until the window is restored.
@@ -208,6 +272,7 @@ pub fn build(
     // Header
     // ------------------------------------------------------------------
     let header = gtk4::HeaderBar::new();
+    header.add_css_class("app-header");
     header.set_show_title_buttons(false);
     let window_buttons = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
     window_buttons.set_valign(gtk4::Align::Center);
@@ -239,52 +304,22 @@ pub fn build(
     }
 
     let brand_icon = gtk4::Image::from_paintable(Some(&gallery::texture_from_pixmap(
-        &crate::render::brand_icon(30),
+        &crate::render::brand_icon(26),
     )));
     let brand_text = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-    let title = gtk4::Label::new(Some(APP_NAME));
-    title.set_xalign(0.0);
-    title.add_css_class("brand-title");
-    let subtitle = gtk4::Label::new(Some("Free crosshair overlay for Linux"));
-    subtitle.set_xalign(0.0);
-    subtitle.add_css_class("brand-sub");
-    brand_text.append(&title);
-    brand_text.append(&subtitle);
+    let brand_title = gtk4::Label::new(Some(APP_NAME));
+    brand_title.set_xalign(0.0);
+    brand_title.add_css_class("brand-title");
+    let brand_sub = gtk4::Label::new(Some("Crosshair overlay for Linux"));
+    brand_sub.set_xalign(0.0);
+    brand_sub.add_css_class("brand-sub");
+    brand_text.append(&brand_title);
+    brand_text.append(&brand_sub);
     let brand = gtk4::Box::new(gtk4::Orientation::Horizontal, 10);
+    brand.set_valign(gtk4::Align::Center);
     brand.append(&brand_icon);
     brand.append(&brand_text);
     header.set_title_widget(Some(&brand));
-
-    let status_pill = gtk4::Label::new(Some("Off"));
-    status_pill.add_css_class("status-pill");
-    let enable_switch = gtk4::Switch::new();
-    enable_switch.set_valign(gtk4::Align::Center);
-    enable_switch.set_tooltip_text(Some("Show or hide the crosshair overlay"));
-
-    let menu_button = gtk4::MenuButton::new();
-    menu_button.set_icon_name("open-menu-symbolic");
-    menu_button.set_tooltip_text(Some("Menu"));
-    let popover = gtk4::Popover::new();
-    let menu_box = gtk4::Box::new(gtk4::Orientation::Vertical, 2);
-    menu_box.set_margin_top(6);
-    menu_box.set_margin_bottom(6);
-    menu_box.set_margin_start(6);
-    menu_box.set_margin_end(6);
-    let about_button = gtk4::Button::with_label("About Crosshair Linux");
-    about_button.set_has_frame(false);
-    about_button.set_halign(gtk4::Align::Start);
-    let quit_button = gtk4::Button::with_label("Quit");
-    quit_button.set_has_frame(false);
-    quit_button.set_halign(gtk4::Align::Start);
-    menu_box.append(&about_button);
-    menu_box.append(&gtk4::Separator::new(gtk4::Orientation::Horizontal));
-    menu_box.append(&quit_button);
-    popover.set_child(Some(&menu_box));
-    menu_button.set_popover(Some(&popover));
-
-    header.pack_end(&status_pill);
-    header.pack_end(&enable_switch);
-    header.pack_end(&menu_button);
     window.set_titlebar(Some(&header));
 
     // ------------------------------------------------------------------
@@ -293,16 +328,32 @@ pub fn build(
     let scroller = gtk4::ScrolledWindow::new();
     scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
     scroller.set_vexpand(true);
-    let content = gtk4::Box::new(gtk4::Orientation::Vertical, 14);
-    content.set_margin_top(16);
-    content.set_margin_bottom(14);
-    content.set_margin_start(18);
-    content.set_margin_end(18);
+    scroller.set_kinetic_scrolling(true);
+
+    let content = gtk4::Box::new(gtk4::Orientation::Vertical, 8);
+    content.set_margin_top(18);
+    content.set_margin_bottom(104);
+    content.set_margin_start(22);
+    content.set_margin_end(22);
     scroller.set_child(Some(&content));
-    window.set_child(Some(&scroller));
+
+    let page_overlay = gtk4::Overlay::new();
+    page_overlay.set_child(Some(&scroller));
+    window.set_child(Some(&page_overlay));
+
+    let page_title = gtk4::Label::new(Some("Settings"));
+    page_title.set_xalign(0.0);
+    page_title.add_css_class("page-title");
+    content.append(&page_title);
+    let page_sub = gtk4::Label::new(Some("Tune the crosshair, its position, and the FPS counter."));
+    page_sub.set_xalign(0.0);
+    page_sub.set_wrap(true);
+    page_sub.add_css_class("page-sub");
+    page_sub.set_margin_bottom(6);
+    content.append(&page_sub);
 
     let notice_revealer = gtk4::Revealer::new();
-    notice_revealer.set_transition_type(gtk4::RevealerTransitionType::SlideDown);
+    notice_revealer.set_transition_type(gtk4::RevealerTransitionType::None);
     notice_revealer.set_reveal_child(false);
     let notice_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 10);
     notice_box.add_css_class("notice");
@@ -325,80 +376,101 @@ pub fn build(
         notice_close.connect_clicked(move |_| revealer.set_reveal_child(false));
     }
 
-    let columns = gtk4::Box::new(gtk4::Orientation::Horizontal, 14);
-    columns.set_vexpand(true);
-    let left = gtk4::Box::new(gtk4::Orientation::Vertical, 14);
-    left.set_size_request(300, -1);
-    let right = gtk4::Box::new(gtk4::Orientation::Vertical, 14);
-    right.set_hexpand(true);
-    columns.append(&left);
-    columns.append(&right);
-    content.append(&columns);
+    // ------------------------------------------------------------------
+    // Appearance
+    // ------------------------------------------------------------------
+    content.append(&section_label("Appearance"));
+    let appearance_card = row_card();
+    appearance_card.append(&heading(
+        "Color mode",
+        Some("The cream palette is the default. Every theme keeps the same layout."),
+    ));
+    let theme_buttons = create_theme_buttons();
+    let theme_segmented = segmented(
+        &theme_buttons
+            .iter()
+            .map(|(_, button)| button)
+            .collect::<Vec<_>>(),
+    );
+    appearance_card.append(&theme_segmented);
+    content.append(&appearance_card);
 
     // ------------------------------------------------------------------
-    // Preview
+    // Crosshair
     // ------------------------------------------------------------------
-    let (preview_card, preview_content) = card("PREVIEW");
-    let (stage, preview_picture) = preview_stage(180, 150);
-    preview_content.append(&stage);
+    content.append(&section_label("Crosshair"));
+
+    let preview_card = row_card();
+    let (stage, preview_picture) = preview_stage(190, 150);
+    preview_card.append(&stage);
     let preview_caption = gtk4::Label::new(None);
     preview_caption.set_xalign(0.0);
     preview_caption.set_wrap(true);
-    preview_caption.set_max_width_chars(28);
+    preview_caption.set_max_width_chars(48);
     preview_caption.add_css_class("preview-caption");
-    preview_content.append(&preview_caption);
-    left.append(&preview_card);
+    preview_card.append(&preview_caption);
+    content.append(&preview_card);
 
-    // ------------------------------------------------------------------
-    // Style
-    // ------------------------------------------------------------------
-    let (style_card, style_content) = card("STYLE");
-    let style_grid = keyed_grid();
-    let (size_scale, size_value) = attach_slider(&style_grid, 0, "Size", 16.0, 256.0, 1.0);
-    let (hue_scale, hue_value) = attach_slider(&style_grid, 1, "Color hue", 0.0, 360.0, 1.0);
-    let (rotation_scale, rotation_value) =
-        attach_slider(&style_grid, 2, "Rotation", -180.0, 180.0, 1.0);
-    let (opacity_scale, opacity_value) =
-        attach_slider(&style_grid, 3, "Opacity", 0.05, 1.0, 0.01);
-
-    style_content.append(&style_grid);
-    let reset_style = gtk4::Button::with_label("Reset");
-    reset_style.add_css_class("toolbar-button");
+    let style_card = row_card();
+    style_card.append(&heading("Style", Some("Size, color, rotation, and opacity.")));
+    let style_grid = gtk4::Grid::new();
+    style_grid.set_column_spacing(12);
+    style_grid.set_row_spacing(0);
+    style_grid.set_hexpand(true);
+    let size_scale = make_scale(16.0, 256.0, 1.0);
+    let size_value = value_label();
+    let hue_scale = make_scale(0.0, 360.0, 1.0);
+    let hue_value = value_label();
+    let rotation_scale = make_scale(-180.0, 180.0, 1.0);
+    let rotation_value = value_label();
+    let opacity_scale = make_scale(0.05, 1.0, 0.01);
+    let opacity_value = value_label();
+    style_grid.attach(&slider_row("Size", &size_scale, &size_value), 0, 0, 2, 1);
+    style_grid.attach(&slider_row("Color hue", &hue_scale, &hue_value), 0, 1, 2, 1);
+    style_grid.attach(
+        &slider_row("Rotation", &rotation_scale, &rotation_value),
+        0,
+        2,
+        2,
+        1,
+    );
+    style_grid.attach(
+        &slider_row("Opacity", &opacity_scale, &opacity_value),
+        0,
+        3,
+        2,
+        1,
+    );
+    style_card.append(&style_grid);
+    let reset_style = gtk4::Button::with_label("Reset style");
+    reset_style.add_css_class("ghost-button");
     reset_style.set_halign(gtk4::Align::Start);
     reset_style.set_tooltip_text(Some(
         "Restore the default size, hue, rotation, and opacity",
     ));
-    style_content.append(&reset_style);
-    left.append(&style_card);
+    style_card.append(&reset_style);
+    content.append(&style_card);
 
-    // ------------------------------------------------------------------
-    // Crosshairs
-    // ------------------------------------------------------------------
-    let (crosshair_card, crosshair_content) = card("CROSSHAIR");
+    let crosshair_card = row_card();
+    crosshair_card.append(&heading("Shape", Some("Pick a built-in design or one of your imports.")));
     let builtin_tab = gtk4::ToggleButton::with_label("Built-in");
     let custom_tab = gtk4::ToggleButton::with_label("Custom");
     custom_tab.set_group(Some(&builtin_tab));
     let starts_custom = controller.config().style.crosshair.starts_with("file:");
     builtin_tab.set_active(!starts_custom);
     custom_tab.set_active(starts_custom);
-    let crosshair_tabs = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
-    crosshair_tabs.add_css_class("segmented");
-    for button in [&builtin_tab, &custom_tab] {
-        button.set_hexpand(true);
-        button.add_css_class("segment-button");
-        crosshair_tabs.append(button);
-    }
-    crosshair_content.append(&crosshair_tabs);
+    let crosshair_tabs = segmented(&[&builtin_tab, &custom_tab]);
+    crosshair_card.append(&crosshair_tabs);
 
     let tile_flow = gtk4::FlowBox::new();
     tile_flow.set_selection_mode(gtk4::SelectionMode::None);
     tile_flow.set_homogeneous(true);
-    tile_flow.set_column_spacing(6);
-    tile_flow.set_row_spacing(6);
-    tile_flow.set_min_children_per_line(6);
-    tile_flow.set_max_children_per_line(12);
+    tile_flow.set_column_spacing(8);
+    tile_flow.set_row_spacing(8);
+    tile_flow.set_min_children_per_line(5);
+    tile_flow.set_max_children_per_line(8);
     tile_flow.set_valign(gtk4::Align::Start);
-    crosshair_content.append(&tile_flow);
+    crosshair_card.append(&tile_flow);
 
     let import_button = gtk4::Button::with_label("Import…");
     import_button.set_tooltip_text(Some("Copy an SVG or PNG into your crosshair collection"));
@@ -411,51 +483,29 @@ pub fn build(
     crosshair_actions.append(&design_button);
     crosshair_actions.append(&reload_button);
     crosshair_actions.set_visible(false);
-    crosshair_content.append(&crosshair_actions);
-    right.append(&crosshair_card);
-
-    // ------------------------------------------------------------------
-    // Display
-    // ------------------------------------------------------------------
-    let (display_card, display_content) = card("DISPLAY");
-    let all_displays_switch = gtk4::Switch::new();
-    all_displays_switch.set_valign(gtk4::Align::Center);
-    let all_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 10);
-    let all_label = gtk4::Label::new(Some("Show on all displays"));
-    all_label.set_xalign(0.0);
-    all_label.set_hexpand(true);
-    all_row.append(&all_label);
-    all_row.append(&all_displays_switch);
-    display_content.append(&all_row);
-    let display_box = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
-    display_content.append(&display_box);
-    let display_note = gtk4::Label::new(None);
-    display_note.set_xalign(0.0);
-    display_note.set_wrap(true);
-    display_note.add_css_class("hint");
-    display_content.append(&display_note);
-    right.append(&display_card);
+    crosshair_card.append(&crosshair_actions);
+    content.append(&crosshair_card);
 
     // ------------------------------------------------------------------
     // Position
     // ------------------------------------------------------------------
-    let (position_card, position_content) = card("POSITION");
+    content.append(&section_label("Position"));
+    let position_card = row_card();
+    position_card.append(&heading("Placement", Some("Center it, place it by pixel, or follow the cursor.")));
     let center_button = gtk4::ToggleButton::with_label("Center");
     let custom_button = gtk4::ToggleButton::with_label("Custom");
-    let follow_button = gtk4::ToggleButton::with_label("Follow cursor");
+    let follow_button = gtk4::ToggleButton::with_label("Follow");
     custom_button.set_group(Some(&center_button));
     follow_button.set_group(Some(&center_button));
-    let segmented = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
-    segmented.add_css_class("segmented");
-    segmented.add_css_class("linked");
-    for button in [&center_button, &custom_button, &follow_button] {
-        button.set_hexpand(true);
-        button.add_css_class("segment-button");
-        segmented.append(button);
-    }
-    position_content.append(&segmented);
+    position_card.append(&segmented(&[&center_button, &custom_button, &follow_button]));
+    content.append(&position_card);
 
-    let offset_grid = keyed_grid();
+    let offset_card = row_card();
+    offset_card.append(&heading("Fine tuning", Some("Coordinates depend on the selected placement mode.")));
+    let offset_grid = gtk4::Grid::new();
+    offset_grid.set_column_spacing(12);
+    offset_grid.set_row_spacing(10);
+    offset_grid.set_hexpand(true);
     let offset_x_label = field_label("X offset");
     let offset_y_label = field_label("Y offset");
     let offset_x = gtk4::SpinButton::with_range(-10000.0, 10000.0, 1.0);
@@ -464,45 +514,136 @@ pub fn build(
         spin.set_digits(0);
         spin.set_width_chars(7);
         spin.set_numeric(true);
+        spin.set_hexpand(true);
     }
     offset_grid.attach(&offset_x_label, 0, 0, 1, 1);
     offset_grid.attach(&offset_x, 1, 0, 1, 1);
     offset_grid.attach(&offset_y_label, 0, 1, 1, 1);
     offset_grid.attach(&offset_y, 1, 1, 1, 1);
-    position_content.append(&offset_grid);
-
+    offset_card.append(&offset_grid);
     let position_hint = gtk4::Label::new(None);
     position_hint.set_xalign(0.0);
     position_hint.set_wrap(true);
     position_hint.add_css_class("hint");
-    position_content.append(&position_hint);
+    offset_card.append(&position_hint);
     let center_offsets = gtk4::Button::with_label("Reset offsets");
+    center_offsets.add_css_class("ghost-button");
     center_offsets.set_halign(gtk4::Align::Start);
-    position_content.append(&center_offsets);
-    right.append(&position_card);
+    offset_card.append(&center_offsets);
+    content.append(&offset_card);
+
+    // ------------------------------------------------------------------
+    // Display
+    // ------------------------------------------------------------------
+    content.append(&section_label("Display"));
+    let all_displays_switch = gtk4::Switch::new();
+    let all_displays_card = row_card();
+    all_displays_card.append(&switch_row(
+        "video-display-symbolic",
+        "Show on all displays",
+        "Draw the crosshair on every connected monitor.",
+        &all_displays_switch,
+    ));
+    content.append(&all_displays_card);
+
+    let display_card = row_card();
+    display_card.append(&heading("Target display", None));
+    let display_box = gtk4::Box::new(gtk4::Orientation::Vertical, 8);
+    display_card.append(&display_box);
+    let display_note = gtk4::Label::new(None);
+    display_note.set_xalign(0.0);
+    display_note.set_wrap(true);
+    display_note.add_css_class("hint");
+    display_card.append(&display_note);
+    content.append(&display_card);
+
+    // ------------------------------------------------------------------
+    // FPS monitor
+    // ------------------------------------------------------------------
+    content.append(&section_label("FPS Monitor"));
+    let fps_switch = gtk4::Switch::new();
+    let fps_switch_card = row_card();
+    fps_switch_card.append(&switch_row(
+        "utilities-system-monitor-symbolic",
+        "Show FPS counter",
+        "A small pill that counts how often the display actually presents a frame.",
+        &fps_switch,
+    ));
+    content.append(&fps_switch_card);
+
+    let fps_options_card = row_card();
+    fps_options_card.append(&heading(
+        "Counter placement",
+        Some("Pick a corner; the counter uses the same display as the crosshair."),
+    ));
+    let fps_corner_buttons = FpsCorner::ALL
+        .iter()
+        .map(|corner| {
+            let button = gtk4::ToggleButton::with_label(corner.glyph());
+            button.set_tooltip_text(Some(corner.label()));
+            (button, *corner)
+        })
+        .collect::<Vec<_>>();
+    for index in 1..fps_corner_buttons.len() {
+        let first = fps_corner_buttons[0].0.clone();
+        fps_corner_buttons[index].0.set_group(Some(&first));
+    }
+    fps_corner_buttons[0].0.set_active(true);
+    let fps_corner_widgets = fps_corner_buttons
+        .iter()
+        .map(|(button, _)| button)
+        .collect::<Vec<_>>();
+    fps_options_card.append(&segmented(&fps_corner_widgets));
+
+    let fps_opacity_scale =
+        gtk4::Scale::with_range(gtk4::Orientation::Horizontal, 0.2, 1.0, 0.05);
+    fps_opacity_scale.set_draw_value(false);
+    fps_opacity_scale.set_hexpand(true);
+    let fps_opacity_value = gtk4::Label::new(None);
+    fps_opacity_value.set_width_chars(5);
+    fps_opacity_value.set_xalign(1.0);
+    fps_options_card.append(&slider_row(
+        "Counter opacity",
+        &fps_opacity_scale,
+        &fps_opacity_value,
+    ));
+
+    let hz_row = setting_row(
+        "preferences-system-time-symbolic",
+        "Display refresh",
+        Some("Reported by the display server for the selected monitor."),
+    );
+    let fps_hz_label = gtk4::Label::new(None);
+    fps_hz_label.add_css_class("hz-badge");
+    fps_hz_label.set_valign(gtk4::Align::Center);
+    hz_row.append(&fps_hz_label);
+    fps_options_card.append(&hz_row);
+
+    let fps_note = gtk4::Label::new(Some(
+        "On native Wayland the counter follows compositor frame callbacks, and on X11 it samples the display clock. Under XWayland it reports the display refresh rate. A game in exclusive fullscreen may present differently; this is not an in-game FPS counter.",
+    ));
+    fps_note.set_xalign(0.0);
+    fps_note.set_wrap(true);
+    fps_note.add_css_class("hint");
+    fps_options_card.append(&fps_note);
+    content.append(&fps_options_card);
 
     // ------------------------------------------------------------------
     // General
     // ------------------------------------------------------------------
-    let (general_card, general_content) = card("GENERAL");
-    let general_grid = keyed_grid();
-
-    let theme_dropdown =
-        gtk4::DropDown::from_strings(&["Dark", "AMOLED dark", "Light"]);
-    theme_dropdown.set_hexpand(true);
-    general_grid.attach(&field_label("Theme"), 0, 0, 1, 1);
-    general_grid.attach(&theme_dropdown, 1, 0, 1, 1);
-
+    content.append(&section_label("General"));
     let tray_switch = gtk4::Switch::new();
-    tray_switch.set_valign(gtk4::Align::Center);
-    let tray_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 10);
-    let tray_label = gtk4::Label::new(Some("Tray icon"));
-    tray_label.set_xalign(0.0);
-    tray_label.set_hexpand(true);
-    tray_box.append(&tray_label);
-    tray_box.append(&tray_switch);
-    general_grid.attach(&tray_box, 0, 1, 2, 1);
+    let tray_card = row_card();
+    tray_card.append(&switch_row(
+        "preferences-desktop-notification-symbolic",
+        "Tray icon",
+        "Keep the crosshair reachable from the system tray.",
+        &tray_switch,
+    ));
+    content.append(&tray_card);
 
+    let hotkey_card = row_card();
+    hotkey_card.append(&heading("Toggle hotkey", Some("Use a global shortcut such as Ctrl+Shift+X.")));
     let hotkey_entry = gtk4::Entry::new();
     hotkey_entry.set_placeholder_text(Some("Ctrl+Shift+X"));
     hotkey_entry.set_hexpand(true);
@@ -512,27 +653,45 @@ pub fn build(
     let hotkey_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
     hotkey_row.append(&hotkey_entry);
     hotkey_row.append(&hotkey_apply);
-    general_grid.attach(&field_label("Toggle hotkey"), 0, 2, 1, 1);
-    general_grid.attach(&hotkey_row, 1, 2, 1, 1);
-    general_content.append(&general_grid);
-
+    hotkey_card.append(&hotkey_row);
     let hotkey_status = gtk4::Label::new(None);
     hotkey_status.set_xalign(0.0);
     hotkey_status.set_wrap(true);
     hotkey_status.add_css_class("hint");
-    general_content.append(&hotkey_status);
+    hotkey_card.append(&hotkey_status);
+    content.append(&hotkey_card);
 
+    let backend_card = row_card();
+    let backend_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 14);
+    backend_row.set_valign(gtk4::Align::Center);
+    backend_row.append(&icon_disc("computer-symbolic"));
+    let backend_text = gtk4::Box::new(gtk4::Orientation::Vertical, 2);
+    backend_text.set_hexpand(true);
     let backend_label = gtk4::Label::new(None);
     backend_label.set_xalign(0.0);
     backend_label.set_wrap(true);
-    backend_label.add_css_class("hint");
-    general_content.append(&backend_label);
+    backend_label.add_css_class("row-title");
+    backend_text.append(&backend_label);
     let backend_hint = gtk4::Label::new(None);
     backend_hint.set_xalign(0.0);
     backend_hint.set_wrap(true);
-    backend_hint.add_css_class("hint");
-    general_content.append(&backend_hint);
-    left.append(&general_card);
+    backend_hint.add_css_class("row-sub");
+    backend_text.append(&backend_hint);
+    backend_row.append(&backend_text);
+    backend_card.append(&backend_row);
+    content.append(&backend_card);
+
+    let quit_card = row_card();
+    let quit_row = setting_row(
+        "application-exit-symbolic",
+        "Quit Crosshair Linux",
+        Some("Stop the app and remove the crosshair and FPS counter."),
+    );
+    let quit_button = gtk4::Button::with_label("Quit");
+    quit_button.add_css_class("ghost-button");
+    quit_row.append(&quit_button);
+    quit_card.append(&quit_row);
+    content.append(&quit_card);
 
     // ------------------------------------------------------------------
     // Footer
@@ -556,8 +715,30 @@ pub fn build(
     content.append(&footer);
 
     // ------------------------------------------------------------------
-    // Notice area (already built above) — only one place
+    // Floating pill
     // ------------------------------------------------------------------
+    let overlay_toggle = gtk4::ToggleButton::new();
+    let overlay_pill_content = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
+    let overlay_pill_icon = gtk4::Image::from_icon_name("video-display-symbolic");
+    let overlay_pill_label = gtk4::Label::new(Some("Overlay"));
+    overlay_pill_label.add_css_class("pill-label");
+    overlay_pill_content.append(&overlay_pill_icon);
+    overlay_pill_content.append(&overlay_pill_label);
+    overlay_toggle.set_child(Some(&overlay_pill_content));
+    overlay_toggle.set_tooltip_text(Some("Show or hide the crosshair overlay"));
+
+    let about_button = gtk4::Button::from_icon_name("help-about-symbolic");
+    about_button.add_css_class("pill-icon");
+    about_button.set_tooltip_text(Some("About Crosshair Linux"));
+
+    let pill = gtk4::Box::new(gtk4::Orientation::Horizontal, 4);
+    pill.add_css_class("pill-nav");
+    pill.set_halign(gtk4::Align::Center);
+    pill.set_valign(gtk4::Align::End);
+    pill.set_margin_bottom(18);
+    pill.append(&overlay_toggle);
+    pill.append(&about_button);
+    page_overlay.add_overlay(&pill);
 
     // ------------------------------------------------------------------
     // Signal handlers
@@ -565,12 +746,25 @@ pub fn build(
     {
         let controller = controller.clone();
         let sync = sync.clone();
-        enable_switch.connect_active_notify(move |switch| {
+        overlay_toggle.connect_toggled(move |button| {
             if sync.get() {
                 return;
             }
-            controller.set_enabled(switch.is_active());
+            controller.set_enabled(button.is_active());
         });
+    }
+    {
+        for (theme, button) in &theme_buttons {
+            let controller = controller.clone();
+            let sync = sync.clone();
+            let theme = *theme;
+            button.connect_toggled(move |button| {
+                if sync.get() || !button.is_active() {
+                    return;
+                }
+                controller.set_theme(theme);
+            });
+        }
     }
     {
         let controller = controller.clone();
@@ -713,17 +907,37 @@ pub fn build(
     {
         let controller = controller.clone();
         let sync = sync.clone();
-        theme_dropdown.connect_selected_notify(move |dropdown| {
+        fps_switch.connect_active_notify(move |switch| {
             if sync.get() {
                 return;
             }
-            let theme = Theme::ALL
-                .get(dropdown.selected() as usize)
-                .copied()
-                .unwrap_or_default();
-            controller.set_theme(theme);
+            controller.set_fps_enabled(switch.is_active());
         });
     }
+    {
+        for (button, corner) in &fps_corner_buttons {
+            let controller = controller.clone();
+            let sync = sync.clone();
+            let corner = *corner;
+            button.connect_toggled(move |button| {
+                if sync.get() || !button.is_active() {
+                    return;
+                }
+                controller.set_fps_corner(corner);
+            });
+        }
+    }
+    {
+        let controller = controller.clone();
+        let sync = sync.clone();
+        fps_opacity_scale.connect_value_changed(move |scale| {
+            if sync.get() {
+                return;
+            }
+            controller.set_fps_opacity(scale.value() as f32);
+        });
+    }
+
     {
         let controller = controller.clone();
         let sync = sync.clone();
@@ -747,22 +961,13 @@ pub fn build(
             controller.apply_hotkey_entry(entry);
         });
     }
-
     {
         let controller = controller.clone();
-        let popover = popover.clone();
-        about_button.connect_clicked(move |_| {
-            popover.popdown();
-            controller.show_about();
-        });
+        about_button.connect_clicked(move |_| controller.show_about());
     }
     {
         let controller = controller.clone();
-        let popover = popover.clone();
-        quit_button.connect_clicked(move |_| {
-            popover.popdown();
-            controller.quit();
-        });
+        quit_button.connect_clicked(move |_| controller.quit());
     }
 
     let customs = gallery::custom_crosshairs(controller.config().custom_dir.as_deref());
@@ -770,8 +975,8 @@ pub fn build(
         window: window.clone(),
         sync,
         thumb_cache: RefCell::new(HashMap::new()),
-        status_pill,
-        enable_switch,
+        overlay_toggle,
+        theme_buttons: RefCell::new(theme_buttons),
         preview_picture,
         preview_caption,
         size_scale,
@@ -807,7 +1012,16 @@ pub fn build(
         offset_x_label,
         offset_y_label,
         position_hint,
-        theme_dropdown,
+        fps_switch,
+        fps_corner_buttons: RefCell::new(
+            fps_corner_buttons
+                .into_iter()
+                .map(|(button, corner)| (corner, button))
+                .collect(),
+        ),
+        fps_opacity_scale,
+        fps_opacity_value,
+        fps_hz_label,
         tray_switch,
         hotkey_entry,
         hotkey_apply,
@@ -844,6 +1058,21 @@ pub fn build(
         });
     }
     (window, ui)
+}
+
+fn create_theme_buttons() -> Vec<(Theme, gtk4::ToggleButton)> {
+    let mut buttons = Vec::new();
+    let mut first: Option<gtk4::ToggleButton> = None;
+    for theme in Theme::ALL {
+        let button = gtk4::ToggleButton::with_label(theme.label());
+        if let Some(first) = first.as_ref() {
+            button.set_group(Some(first));
+        } else {
+            first = Some(button.clone());
+        }
+        buttons.push((theme, button));
+    }
+    buttons
 }
 
 fn open_import_dialog(window: &gtk4::ApplicationWindow, controller: &Controller) {
@@ -917,11 +1146,11 @@ fn tile_button(
     button.add_css_class("tile");
     button.set_tooltip_text(Some(label));
     button.set_accessible_role(gtk4::AccessibleRole::Button);
-    let texture = gallery::thumbnail(&ui.thumb_cache, source, 36, tint);
+    let texture = gallery::thumbnail(&ui.thumb_cache, source, 38, tint);
     let picture = gtk4::Picture::new();
     picture.set_paintable(Some(&texture));
     picture.set_content_fit(gtk4::ContentFit::Contain);
-    picture.set_size_request(36, 36);
+    picture.set_size_request(38, 38);
     button.set_child(Some(&picture));
     button
 }
@@ -980,11 +1209,17 @@ fn rebuild_display_buttons(controller: &Controller, ui: &Rc<Ui>, displays: &[Dis
         let name = gtk4::Label::new(Some(&display.name));
         name.set_xalign(0.0);
         name.add_css_class("display-name");
+        let hz = if display.refresh_hz > 0.0 {
+            format!(" · {:.0} Hz", display.refresh_hz)
+        } else {
+            String::new()
+        };
         let resolution = gtk4::Label::new(Some(&format!(
-            "{} × {} · scale {}×",
+            "{} × {} · scale {}×{}",
             display.width,
             display.height,
-            display.scale.max(1)
+            display.scale.max(1),
+            hz
         )));
         resolution.set_xalign(0.0);
         resolution.add_css_class("display-res");
@@ -1023,14 +1258,24 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
     let config = &snapshot.config;
     ui.sync.set(true);
 
-    // Header
-    ui.status_pill.set_text(if config.overlay_on { "On" } else { "Off" });
+    // Header / floating pill
+    ui.overlay_toggle.set_active(config.overlay_on);
     if config.overlay_on {
-        ui.status_pill.add_css_class("on");
+        ui.overlay_toggle.add_css_class("active");
     } else {
-        ui.status_pill.remove_css_class("on");
+        ui.overlay_toggle.remove_css_class("active");
     }
-    ui.enable_switch.set_active(config.overlay_on);
+
+    // Theme
+    for (theme, button) in ui.theme_buttons.borrow().iter() {
+        let active = *theme == config.theme;
+        button.set_active(active);
+        if active {
+            button.add_css_class("active");
+        } else {
+            button.remove_css_class("active");
+        }
+    }
 
     // Preview
     let texture = gallery::preview_texture(&config.style, 160);
@@ -1074,8 +1319,7 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
 
     // Displays
     rebuild_display_buttons(controller, ui, &snapshot.displays);
-    ui.all_displays_switch
-        .set_active(config.show_on_all_displays);
+    ui.all_displays_switch.set_active(config.show_on_all_displays);
     ui.all_displays_switch
         .set_sensitive(config.position.mode != PositionMode::Follow);
     let effective = snapshot.effective_display.as_deref();
@@ -1144,13 +1388,36 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
     }
     ui.position_hint.set_text(&hint);
 
+    // FPS monitor
+    ui.fps_switch.set_active(config.fps.enabled);
+    for (corner, button) in ui.fps_corner_buttons.borrow().iter() {
+        let active = *corner == config.fps.corner;
+        button.set_active(active);
+        if active {
+            button.add_css_class("active");
+        } else {
+            button.remove_css_class("active");
+        }
+    }
+    ui.fps_opacity_scale
+        .set_value(f64::from(config.fps.clamped_opacity()));
+    ui.fps_opacity_value.set_text(&format!(
+        "{:.0}%",
+        config.fps.clamped_opacity() * 100.0
+    ));
+    let hz = snapshot
+        .displays
+        .iter()
+        .find(|display| Some(display.id.as_str()) == effective)
+        .map(|display| display.refresh_hz)
+        .unwrap_or(0.0);
+    if hz > 0.0 {
+        ui.fps_hz_label.set_text(&format!("{hz:.0} Hz"));
+    } else {
+        ui.fps_hz_label.set_text("— Hz");
+    }
+
     // General
-    ui.theme_dropdown.set_selected(
-        Theme::ALL
-            .iter()
-            .position(|theme| *theme == config.theme)
-            .unwrap_or(0) as u32,
-    );
     ui.tray_switch.set_active(config.tray);
     if !ui.hotkey_entry.has_focus() {
         ui.hotkey_entry.set_text(&config.toggle_hotkey);

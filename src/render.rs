@@ -483,6 +483,153 @@ pub fn brand_icon(size: u32) -> Pixmap {
     pixmap
 }
 
+/// Render the floating FPS pill at the given integer scale.
+///
+/// The overlay deliberately uses a tiny built-in 5x7 bitmap font instead of a
+/// text-shaping dependency: it keeps the render pipeline small and makes the
+/// counter readable without any fonts being installed.
+pub const FPS_PILL_WIDTH: u32 = 112;
+pub const FPS_PILL_HEIGHT: u32 = 38;
+
+pub fn fps_pill(fps: u32, scale: u32) -> Pixmap {
+    const GLYPHS: [[u8; 7]; 14] = [
+        // 0-9
+        [0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110],
+        [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+        [0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111],
+        [0b11111, 0b00010, 0b00100, 0b00010, 0b00001, 0b10001, 0b01110],
+        [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
+        [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
+        [0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110],
+        [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
+        [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
+        [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100],
+        // F, P, S, Hz (Z is used for the Hz mark)
+        [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000],
+        [0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000],
+        [0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110],
+        [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111],
+    ];
+    let glyph = |index: usize| GLYPHS[index];
+
+    let s = scale.max(1);
+    let width = FPS_PILL_WIDTH * s;
+    let height = FPS_PILL_HEIGHT * s;
+    let mut pixmap = Pixmap::new(width, height).expect("valid FPS pill size");
+    let data = pixmap.data_mut();
+
+    let radius = (height as f32) / 2.0;
+    let bg = (192u8, 90u8, 50u8);
+    for y in 0..height {
+        for x in 0..width {
+            let px = x as f32 + 0.5;
+            let py = y as f32 + 0.5;
+            let cx = px.clamp(radius, width as f32 - radius);
+            let cy = py.clamp(radius, height as f32 - radius);
+            let dist = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt();
+            let coverage = (radius + 0.5 - dist).clamp(0.0, 1.0);
+            if coverage > 0.0 {
+                blend_pixel(
+                    data,
+                    (y * width + x) as usize,
+                    bg.0,
+                    bg.1,
+                    bg.2,
+                    coverage,
+                );
+            }
+        }
+    }
+
+    let text = (255u8, 248u8, 240u8);
+    let digit_scale = 3 * s;
+    let label_scale = 2 * s;
+    let digit_w = (5 * digit_scale) as i32;
+    let digit_gap = digit_scale as i32;
+    let label_w = (5 * label_scale) as i32;
+    let label_gap = label_scale as i32;
+    let digits_x = (8 * s) as i32;
+    let text_y = ((height - 7 * digit_scale) / 2) as i32;
+    let label_y = text_y + (7 * digit_scale) as i32 - (7 * label_scale) as i32;
+
+    let mut x = digits_x;
+    for digit in fps.to_string().chars() {
+        if let Some(value) = digit.to_digit(10) {
+            draw_glyph(
+                data,
+                width,
+                x,
+                text_y,
+                digit_scale,
+                glyph(value as usize),
+                text,
+            );
+            x += digit_w + digit_gap;
+        }
+    }
+
+    let mut label_x = digits_x + 3 * (digit_w + digit_gap) + 2 * s as i32;
+    for index in [10usize, 11, 12] {
+        draw_glyph(
+            data,
+            width,
+            label_x,
+            label_y,
+            label_scale,
+            glyph(index),
+            text,
+        );
+        label_x += label_w + label_gap;
+    }
+
+    pixmap
+}
+
+fn draw_glyph(
+    data: &mut [u8],
+    width: u32,
+    x: i32,
+    y: i32,
+    scale: u32,
+    rows: [u8; 7],
+    color: (u8, u8, u8),
+) {
+    for (row, bits) in rows.iter().enumerate() {
+        for col in 0..5u32 {
+            if bits & (1 << (4 - col)) == 0 {
+                continue;
+            }
+            for dy in 0..scale {
+                for dx in 0..scale {
+                    let px = x + (col * scale + dx) as i32;
+                    let py = y + (row as u32 * scale + dy) as i32;
+                    if px < 0 || py < 0 || px >= width as i32 {
+                        continue;
+                    }
+                    blend_pixel(data, (py as u32 * width + px as u32) as usize, color.0, color.1, color.2, 1.0);
+                }
+            }
+        }
+    }
+}
+
+fn blend_pixel(data: &mut [u8], pixel: usize, r: u8, g: u8, b: u8, alpha: f32) {
+    let index = pixel * 4;
+    if index + 3 >= data.len() {
+        return;
+    }
+    let sa = (alpha.clamp(0.0, 1.0) * 255.0).round() as u32;
+    if sa == 0 {
+        return;
+    }
+    let inv = 255 - sa;
+    let blend = |src: u8, dst: u8| ((u32::from(src) * sa + u32::from(dst) * inv) / 255) as u8;
+    data[index] = blend(r, data[index]);
+    data[index + 1] = blend(g, data[index + 1]);
+    data[index + 2] = blend(b, data[index + 2]);
+    data[index + 3] = blend(255, data[index + 3]);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

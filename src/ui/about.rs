@@ -139,6 +139,7 @@ fn link_label(markup: &str) -> gtk4::Label {
 
 fn license_expander() -> gtk4::Expander {
     let expander = gtk4::Expander::new(Some("MIT License · © Dexytf3"));
+    expander.set_expanded(false);
 
     let license = gtk4::Label::new(Some(LICENSE_TEXT));
     license.set_wrap(true);

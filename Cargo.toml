@@ -6,14 +6,12 @@ rust-version = "1.85"
 license = "MIT"
 authors = ["Dexytf3"]
 description = "A minimal native crosshair overlay for Linux, built with Rust and GTK4. Fork of Dilates Crosshair."
-repository = "https://github.com/DexytF3"
-homepage = "https://github.com/DexytF3"
+repository = "https://github.com/DexytF3/crosshair-linux"
 readme = "README.md"
 keywords = ["crosshair", "overlay", "gaming", "gtk4", "linux"]
 categories = ["games"]
 
 [dependencies]
-anyhow = "1"
 async-channel = "2"
 futures-util = "0.3"
 glib = "0.22"
@@ -31,7 +29,7 @@ calloop = "0.14"
 calloop-wayland-source = "0.4"
 wayland-client = "0.31"
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
-x11rb = { version = "0.13", features = ["randr", "shape"] }
+x11rb = { version = "0.13", features = ["randr", "shape", "present", "dri3"] }
 
 [profile.release]
 opt-level = "s"

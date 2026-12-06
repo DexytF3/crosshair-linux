@@ -23,7 +23,8 @@ render loop — just a native GTK4 app and a lightweight overlay backend.
 This project is a fork of [**Dilates Crosshair**](https://github.com/dilates/crosshair).
 The original app is Electron-based; this fork is vibe-coded in Rust with GTK4 for
 a much smaller memory and storage footprint, while keeping the settings UI simple:
-preview, style, crosshair picker, display, position, and a few general options.
+preview, style, crosshair picker, display, position, FPS counter, and a few
+general options.
 
 ## Features
 
@@ -32,9 +33,10 @@ preview, style, crosshair picker, display, position, and a few general options.
 - Size, color hue, rotation, and opacity controls with a one-click **Reset**
 - Center, custom offset, and follow-cursor positioning (follow is X11-only)
 - Multi-monitor support, including "show on all displays"
+- Floating FPS counter with four corner presets and adjustable opacity
 - X11/XWayland and wlr-layer-shell Wayland overlay backends
 - System tray icon and a global show/hide hotkey
-- Dark, AMOLED dark, and light palettes
+- Cream, light, dark, and AMOLED palettes (cream is the default)
 - Settings persist automatically; the overlay renders only when something changes
 
 ## Install
@@ -181,6 +183,12 @@ cargo build --release
 - **Rendering** — crosshairs are rasterized with `tiny-skia` + `resvg` into a
   shared-memory buffer. Nothing redraws until the style, position, or display
   layout changes.
+- **FPS counter** — a small pill in the corner of the selected display. On
+  Wayland it follows `wl_surface.frame` callbacks; on X11 it samples the Present
+  extension's display clock. The refresh rate is read from the output mode.
+  XWayland's Present clock ticks near 60 Hz whatever the mode, so there the
+  counter shows the display refresh rate instead of a false measurement. It
+  measures display/compositor frames, not the frame rate inside a game.
 - **Hotkeys** — X11 uses passive key grabs; Wayland uses the desktop's
   `GlobalShortcuts` portal.
 - **Settings** — changes are debounced and saved atomically to TOML.

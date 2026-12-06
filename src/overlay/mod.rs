@@ -5,6 +5,7 @@
 //! exception is follow-cursor mode on X11, which reacts to pointer motion
 //! events instead of polling.
 
+pub mod fps;
 pub mod wayland;
 pub mod x11;
 

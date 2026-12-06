@@ -3,7 +3,8 @@
 
 use crate::action::AppAction;
 use crate::hotkeys::{self, HotkeyBackend, HotkeyService};
-use crate::model::{Config, DisplayInfo, Position, PositionMode, Style, Theme};
+use crate::model::{Config, DisplayInfo, FpsCorner, Position, PositionMode, Style, Theme};
+use crate::overlay::fps::{self, FpsHandle, FpsSpec};
 use crate::overlay::{self, Backend, OverlayHandle, OverlaySpec};
 use crate::tray::{self, TrayHandle};
 use crate::ui::{self, window::Ui};
@@ -32,6 +33,7 @@ struct ControllerInner {
     displays: RefCell<Vec<DisplayInfo>>,
     wayland_session: bool,
     overlay: RefCell<Option<OverlayHandle>>,
+    fps: RefCell<Option<FpsHandle>>,
     hotkey: RefCell<Option<HotkeyService>>,
     hotkey_backend: Cell<Option<HotkeyBackend>>,
     hotkey_error: RefCell<Option<String>>,
@@ -74,6 +76,7 @@ impl Controller {
             displays: RefCell::new(displays),
             wayland_session,
             overlay: RefCell::new(None),
+            fps: RefCell::new(None),
             hotkey: RefCell::new(None),
             hotkey_backend: Cell::new(None),
             hotkey_error: RefCell::new(None),
@@ -113,10 +116,11 @@ impl Controller {
 
     pub fn bind_ui(&self, ui: Rc<Ui>) {
         *self.inner.ui.borrow_mut() = Some(ui);
-        self.refresh_ui();
         self.sync_overlay();
+        self.sync_fps();
         self.sync_tray();
         self.sync_hotkeys();
+        self.refresh_ui();
     }
 
     pub fn refresh_ui(&self) {
@@ -194,6 +198,7 @@ impl Controller {
     pub fn quit(&self) {
         self.flush_save();
         self.shutdown_overlay();
+        self.shutdown_fps();
         self.inner.hotkey.borrow_mut().take();
         if let Some(tray) = self.inner.tray.borrow_mut().take() {
             tray.shutdown();
@@ -263,6 +268,7 @@ impl Controller {
         }
         self.schedule_save();
         self.sync_overlay();
+        self.sync_fps();
         self.refresh_ui();
     }
 
@@ -296,6 +302,36 @@ impl Controller {
         }
         self.schedule_save();
         ui::theme::apply(&self.inner.css_provider, theme);
+        self.refresh_ui();
+    }
+
+    pub fn set_fps_enabled(&self, enabled: bool) {
+        {
+            let mut cfg = self.inner.config.borrow_mut();
+            cfg.fps.enabled = enabled;
+        }
+        self.schedule_save();
+        self.sync_fps();
+        self.refresh_ui();
+    }
+
+    pub fn set_fps_corner(&self, corner: FpsCorner) {
+        {
+            let mut cfg = self.inner.config.borrow_mut();
+            cfg.fps.corner = corner;
+        }
+        self.schedule_save();
+        self.sync_fps();
+        self.refresh_ui();
+    }
+
+    pub fn set_fps_opacity(&self, opacity: f32) {
+        {
+            let mut cfg = self.inner.config.borrow_mut();
+            cfg.fps.opacity = opacity.clamp(0.2, 1.0);
+        }
+        self.schedule_save();
+        self.sync_fps();
         self.refresh_ui();
     }
 
@@ -384,6 +420,48 @@ impl Controller {
 
     fn shutdown_overlay(&self) {
         if let Some(handle) = self.inner.overlay.borrow_mut().take() {
+            handle.shutdown();
+        }
+    }
+
+    fn fps_spec(&self) -> FpsSpec {
+        let cfg = self.inner.config.borrow();
+        FpsSpec {
+            corner: cfg.fps.corner,
+            opacity: cfg.fps.clamped_opacity(),
+            display: cfg.position.display.clone(),
+        }
+    }
+
+    fn sync_fps(&self) {
+        let enabled = self.inner.config.borrow().fps.enabled;
+        let Some(backend) = self.inner.backend else {
+            if let Some(handle) = self.inner.fps.borrow_mut().take() {
+                handle.shutdown();
+            }
+            return;
+        };
+        let spec = self.fps_spec();
+        let mut fps_ref = self.inner.fps.borrow_mut();
+        if let Some(handle) = fps_ref.as_ref() {
+            handle.update(spec, enabled);
+            return;
+        }
+        if !enabled {
+            return;
+        }
+        match fps::spawn(backend, spec, enabled) {
+            Ok(handle) => {
+                *fps_ref = Some(handle);
+            }
+            Err(err) => {
+                self.notice(format!("Could not start the FPS counter: {err}"));
+            }
+        }
+    }
+
+    fn shutdown_fps(&self) {
+        if let Some(handle) = self.inner.fps.borrow_mut().take() {
             handle.shutdown();
         }
     }
