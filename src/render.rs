@@ -3,6 +3,11 @@ use crate::model::{hex_to_rgba, Style};
 use std::path::{Path, PathBuf};
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
+/// Upper bound for an imported crosshair file. SVG and PNG crosshairs are tiny
+/// in practice; this keeps a hostile or accidental file from consuming memory
+/// before the parser even starts.
+const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Source {
     Svg(String),
@@ -176,11 +181,11 @@ fn load_file(path: &Path, size: u32) -> Option<Pixmap> {
         .to_ascii_lowercase();
     match ext.as_str() {
         "svg" => {
-            let svg = std::fs::read_to_string(path).ok()?;
+            let svg = String::from_utf8(read_limited(path)?).ok()?;
             render_svg(&svg, size)
         }
         "png" => {
-            let data = std::fs::read(path).ok()?;
+            let data = read_limited(path)?;
             let src = Pixmap::decode_png(&data).ok()?;
             fit_pixmap(&src, size)
         }
@@ -188,8 +193,45 @@ fn load_file(path: &Path, size: u32) -> Option<Pixmap> {
     }
 }
 
+/// Read a regular file without following the unbounded behavior of devices and
+/// pipes. Rejects FIFOs, sockets, devices, and files larger than
+/// [`MAX_IMAGE_BYTES`]; the extra byte read after the limit catches files that
+/// grow while being read.
+fn read_limited(path: &Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    // O_NONBLOCK keeps a FIFO from blocking `open` before the file type check;
+    // it has no effect on regular files. The metadata is taken from the opened
+    // descriptor, so a path swap between check and read cannot change the type.
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
+    let meta = file.metadata().ok()?;
+    if !meta.is_file() || meta.len() > MAX_IMAGE_BYTES {
+        return None;
+    }
+    let mut data = Vec::new();
+    file.take(MAX_IMAGE_BYTES + 1).read_to_end(&mut data).ok()?;
+    (data.len() as u64 <= MAX_IMAGE_BYTES).then_some(data)
+}
+
+/// SVG parse options for user-supplied files.
+///
+/// `usvg`'s default resolver opens paths named by `<image href="...">`. That
+/// turns an imported crosshair into an arbitrary local file read (and a device
+/// such as `/dev/zero` into an unbounded read), so external references are
+/// ignored. Data URIs stay enabled; their size is bounded by the input file.
+fn svg_options() -> resvg::usvg::Options<'static> {
+    let mut options = resvg::usvg::Options::default();
+    options.image_href_resolver.resolve_string = Box::new(|_, _| None);
+    options
+}
+
 fn render_svg(svg: &str, size: u32) -> Option<Pixmap> {
-    let tree = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).ok()?;
+    let tree = resvg::usvg::Tree::from_str(svg, &svg_options()).ok()?;
     let mut pixmap = Pixmap::new(size, size)?;
     let w = tree.size().width();
     let h = tree.size().height();
@@ -643,6 +685,74 @@ mod tests {
             let opaque = pixmap.data().chunks_exact(4).filter(|p| p[3] > 0).count();
             assert!(opaque > 0, "crosshair {name} rendered nothing");
         }
+    }
+
+    #[test]
+    fn svg_external_href_is_ignored() {
+        let nested = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/crosshairs/cross.svg");
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+                 <image href="{}" width="32" height="32"/>
+               </svg>"#,
+            nested.display()
+        );
+        let pixmap = render(
+            &Source::Svg(svg),
+            &RenderOptions::from_style(&Style::default(), 32),
+        );
+        assert!(
+            !pixmap.data().chunks_exact(4).any(|px| px[3] != 0),
+            "an external image reference was rendered"
+        );
+    }
+
+    #[test]
+    fn svg_inline_content_still_renders() {
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+                         <rect x="8" y="8" width="16" height="16" fill="white"/>
+                       </svg>"#;
+        let pixmap = render(
+            &Source::Svg(svg.to_string()),
+            &RenderOptions::from_style(&Style::default(), 32),
+        );
+        assert!(pixmap.data().chunks_exact(4).any(|px| px[3] != 0));
+    }
+
+    #[test]
+    fn read_limited_rejects_special_and_large_files() {
+        assert!(read_limited(Path::new("/dev/null")).is_none());
+
+        let path = std::env::temp_dir().join(format!(
+            "crosshair-read-limit-{}.tmp",
+            std::process::id()
+        ));
+        std::fs::write(&path, vec![0u8; MAX_IMAGE_BYTES as usize + 1]).unwrap();
+        assert!(read_limited(&path).is_none(), "oversized file was accepted");
+        std::fs::write(&path, vec![0u8; MAX_IMAGE_BYTES as usize]).unwrap();
+        assert_eq!(
+            read_limited(&path).map(|data| data.len()),
+            Some(MAX_IMAGE_BYTES as usize)
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn read_limited_rejects_fifo_without_blocking() {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+
+        let path = std::env::temp_dir().join(format!(
+            "crosshair-read-fifo-{}.tmp",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let name = CString::new(path.as_os_str().as_bytes()).unwrap();
+        // SAFETY: `name` is a valid NUL-terminated path and the call only
+        // creates a FIFO at that path.
+        let result = unsafe { libc::mkfifo(name.as_ptr(), 0o600) };
+        assert_eq!(result, 0, "could not create test FIFO");
+        assert!(read_limited(&path).is_none());
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
