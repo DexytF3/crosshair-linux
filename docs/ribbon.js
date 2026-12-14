@@ -283,7 +283,6 @@ class RibbonGlow {
   constructor(root, options) {
     const opts = { ...DEFAULTS, speed: 50, size: 100, angle: -180, hover: 100, reach: 240, ...options }
     this.root = root
-    this.pointer = trackPointer(root)
     this.state = {
       background: opts.background,
       color1: opts.color1,
@@ -298,7 +297,6 @@ class RibbonGlow {
     this.canvas = document.createElement("canvas")
     this.canvas.className = "ribbon-canvas"
     this.canvas.setAttribute("aria-hidden", "true")
-    root.appendChild(this.canvas)
 
     const gl = this.canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false })
     if (!gl) {
@@ -308,10 +306,15 @@ class RibbonGlow {
     }
     this.gl = gl
 
+    root.appendChild(this.canvas)
+    this.pointer = trackPointer(root)
+
     const field = link(gl, FIELD_SRC, "field")
     const finish = link(gl, FINISH_SRC, "finish")
     if (!field || !finish) {
       root.classList.add("ribbon-off")
+      this.pointer.dispose()
+      this.canvas.remove()
       return
     }
     this.field = field

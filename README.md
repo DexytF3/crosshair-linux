@@ -38,7 +38,7 @@ general options.
 - Multi-monitor support, including "show on all displays"
 - Floating FPS counter with four corner presets and adjustable opacity
 - X11/XWayland and wlr-layer-shell Wayland overlay backends
-- System tray icon and a global show/hide hotkey
+- System tray icon and a rebindable global show/hide hotkey
 - Cream, light, dark, and AMOLED palettes (cream is the default)
 - Settings persist automatically; the overlay renders only when something changes
 
@@ -48,9 +48,14 @@ general options.
 
 - Linux with an X11 or Wayland session
 - GTK 4.10 or newer at runtime
+- Rust 1.85+ and the development headers listed below when the installer has to
+  build from source
 - For the native Wayland overlay: a compositor that supports `wlr-layer-shell`
-  (Sway, Hyprland, KWin, and other wlroots-based compositors).
+  (Sway, Hyprland, KWin, and other compositors that implement it).
   GNOME does not, so it uses XWayland automatically.
+
+Some games and anti-cheat systems block or flag overlays. Check the game's rules
+before use, and prefer borderless windowed mode if the overlay does not appear.
 
 ### Quick install (single command)
 
@@ -106,7 +111,7 @@ This removes the binary, icon, and application shortcut. Your settings in
 
 ## Usage
 
-- Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> to show or hide the crosshair.
+- Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> to show or hide the crosshair (rebindable in Settings).
 - Click the tray icon to open settings, middle-click to toggle.
 - Closing the settings window hides it; the app keeps running in the background.
 
@@ -180,9 +185,10 @@ cargo build --release
 
 ## How it works
 
-- **Overlay** — a transparent, always-on-top, click-through surface. On wlroots
-  compositors it uses `zwlr_layer_shell_v1`; otherwise it creates an
-  override-redirect ARGB window through X11/XWayland.
+- **Overlay** — a transparent, always-on-top, click-through surface. On
+  compositors that support `zwlr_layer_shell_v1` it uses the native Wayland
+  path; otherwise it creates an override-redirect ARGB window through
+  X11/XWayland.
 - **Rendering** — crosshairs are rasterized with `tiny-skia` + `resvg` into a
   shared-memory buffer. Nothing redraws until the style, position, or display
   layout changes.

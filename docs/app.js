@@ -54,10 +54,30 @@
     });
   }
 
+  const navMenu = document.querySelector(".nav-menu");
+  if (navMenu) {
+    const summary = navMenu.querySelector("summary");
+    navMenu.addEventListener("click", (event) => {
+      if (event.target.closest("a")) navMenu.open = false;
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (navMenu.open && !navMenu.contains(event.target)) navMenu.open = false;
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && navMenu.open) {
+        navMenu.open = false;
+        if (summary) summary.focus();
+      }
+    });
+  }
+
   const copyButton = document.getElementById("copy-command");
   const copyStatus = document.getElementById("copy-status");
 
   if (copyButton) {
+    let copyTimer = 0;
+    let statusTimer = 0;
+
     copyButton.addEventListener("click", async () => {
       const text = copyButton.dataset.copy || "";
       let copied = false;
@@ -75,28 +95,27 @@
         copied = document.execCommand("copy");
         field.remove();
       }
+
+      window.clearTimeout(copyTimer);
+      window.clearTimeout(statusTimer);
       copyButton.textContent = copied ? "Copied" : "Select the command";
-      if (copyStatus) copyStatus.textContent = copied ? "Commands copied to the clipboard." : "Copy failed. Select the command above.";
-      window.setTimeout(() => {
+
+      if (copyStatus) {
+        // Clear first so an unchanged message is announced again.
+        copyStatus.textContent = "";
+        const message = copied
+          ? "Commands copied to the clipboard."
+          : "Copy failed. Select the command above.";
+        statusTimer = window.setTimeout(() => {
+          copyStatus.textContent = message;
+        }, 60);
+      }
+
+      copyTimer = window.setTimeout(() => {
         copyButton.textContent = "Copy";
-      }, 1800);
+        if (copyStatus) copyStatus.textContent = "";
+      }, copied ? 1800 : 6000);
     });
   }
 
-  const reveals = Array.from(document.querySelectorAll(".reveal"));
-  if (reduceMotion || !("IntersectionObserver" in window)) {
-    for (const el of reveals) el.classList.add("is-in");
-  } else {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          entry.target.classList.add("is-in");
-          observer.unobserve(entry.target);
-        }
-      },
-      { threshold: 0.08, rootMargin: "0px 0px -8% 0px" }
-    );
-    for (const el of reveals) observer.observe(el);
-  }
 })();
