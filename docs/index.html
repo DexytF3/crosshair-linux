@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crosshair Linux: a native crosshair overlay</title>
+    <meta
+      name="description"
+      content="A minimal, click-through crosshair overlay for Linux. Rust and GTK4, with 28 built-in designs, custom SVG and PNG import, an FPS pill, and native X11 and Wayland support."
+    />
+    <meta name="theme-color" content="#0b0a10" />
+    <meta property="og:title" content="Crosshair Linux: a native crosshair overlay" />
+    <meta
+      property="og:description"
+      content="Rust and GTK4. No Electron, no Chromium, no idle render loop. A crosshair overlay that stays out of the way."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="assets/screenshot.png" />
+    <link rel="icon" type="image/png" href="assets/icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:wght@400..600&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      document.documentElement.classList.add("js")
+    </script>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="nav-wrap">
+      <div class="container">
+        <nav class="nav" aria-label="Primary">
+          <a class="wordmark" href="#top" aria-label="Crosshair Linux, home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <circle cx="12" cy="12" r="6.5" />
+              <path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5" />
+              <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+            </svg>
+            Crosshair Linux
+          </a>
+          <div class="nav-links">
+            <a href="#features">Features</a>
+            <a href="#crosshairs">Crosshairs</a>
+            <a href="#settings">Settings</a>
+            <a href="#install">Install</a>
+          </div>
+          <a class="nav-action" href="https://github.com/DexytF3/crosshair-linux" aria-label="Crosshair Linux on GitHub">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.42 7.42 0 0 1 8 3.8c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+            </svg>
+            <span>GitHub</span>
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="hero-bg" id="ribbon" aria-hidden="true"></div>
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <h1>
+              <span class="hero-line">The crosshair,</span>
+              <span class="hero-line">minus the weight.</span>
+            </h1>
+            <p class="hero-sub">
+              Native Rust and GTK4. No Electron, no Chromium, no idle render loop.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#install">Install for Linux</a>
+              <a class="btn btn-secondary" href="https://github.com/DexytF3/crosshair-linux">Read the source</a>
+            </div>
+            <p class="hero-fine">
+              <span>X11 and Wayland</span>
+              <span>MIT licensed</span>
+              <span>GTK 4.10+</span>
+            </p>
+          </div>
+
+          <aside class="preview" aria-label="Interactive crosshair preview">
+            <div class="preview-head">
+              <strong>Live crosshair</strong>
+              <span class="preview-readout" id="preview-readout">size 96 px</span>
+            </div>
+            <div class="range">
+              <span class="range-corner" aria-hidden="true"></span>
+              <span class="range-corner" aria-hidden="true"></span>
+              <span class="range-corner" aria-hidden="true"></span>
+              <span class="range-corner" aria-hidden="true"></span>
+              <div
+                class="range-marker"
+                id="range-marker"
+                role="img"
+                aria-label="Cross crosshair preview"
+                style="--crosshair-mask: url('assets/crosshairs/cross.svg')"
+              ></div>
+            </div>
+            <div class="preview-controls">
+              <label class="control-row" for="size">
+                <span class="control-label">Size</span>
+                <input class="range-slider" id="size" type="range" min="48" max="160" value="96" step="4" />
+              </label>
+              <div class="control-row">
+                <span class="control-label">Colour</span>
+                <div class="swatches" role="group" aria-label="Crosshair colour">
+                  <button class="swatch" type="button" style="--swatch-hue: 55" data-hue="55" aria-label="Amber" aria-pressed="true"></button>
+                  <button class="swatch" type="button" style="--swatch-hue: 15" data-hue="15" aria-label="Coral" aria-pressed="false"></button>
+                  <button class="swatch" type="button" style="--swatch-hue: 320" data-hue="320" aria-label="Rose" aria-pressed="false"></button>
+                  <button class="swatch" type="button" style="--swatch-hue: 190" data-hue="190" aria-label="Ice" aria-pressed="false"></button>
+                  <button class="swatch" type="button" style="--swatch-hue: 130" data-hue="130" aria-label="Sage" aria-pressed="false"></button>
+                </div>
+              </div>
+              <div class="control-row">
+                <span class="control-label">Style</span>
+                <div class="picker" role="group" aria-label="Crosshair style">
+                  <button class="picker-btn" type="button" data-mask="assets/crosshairs/cross.svg" data-name="Cross" aria-label="Cross" aria-pressed="true">
+                    <span class="picker-icon" style="--icon: url('assets/crosshairs/cross.svg')"></span>
+                  </button>
+                  <button class="picker-btn" type="button" data-mask="assets/crosshairs/dot.svg" data-name="Dot" aria-label="Dot" aria-pressed="false">
+                    <span class="picker-icon" style="--icon: url('assets/crosshairs/dot.svg')"></span>
+                  </button>
+                  <button class="picker-btn" type="button" data-mask="assets/crosshairs/circle-cross.svg" data-name="Circle cross" aria-label="Circle cross" aria-pressed="false">
+                    <span class="picker-icon" style="--icon: url('assets/crosshairs/circle-cross.svg')"></span>
+                  </button>
+                  <button class="picker-btn" type="button" data-mask="assets/crosshairs/scope.svg" data-name="Scope" aria-label="Scope" aria-pressed="false">
+                    <span class="picker-icon" style="--icon: url('assets/crosshairs/scope.svg')"></span>
+                  </button>
+                  <button class="picker-btn" type="button" data-mask="assets/crosshairs/brackets-dot.svg" data-name="Brackets dot" aria-label="Brackets with dot" aria-pressed="false">
+                    <span class="picker-icon" style="--icon: url('assets/crosshairs/brackets-dot.svg')"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section" id="about">
+        <div class="container">
+          <div class="section-head reveal">
+            <h2>Built like a tool,<br />not an app.</h2>
+            <p class="section-lede">
+              The shortest path between a setting and a frame. The overlay repaints when something changes, then stays still.
+            </p>
+          </div>
+          <div class="manifest">
+            <div class="manifest-copy reveal">
+              <p>
+                Crosshair Linux is one native binary. The settings window is GTK4; the crosshair is a click-through surface the compositor draws over the game.
+              </p>
+              <p>
+                No web view sits between you and the frame. No background browser, no utility process, no update spinner.
+              </p>
+            </div>
+            <dl class="spec-list reveal">
+              <div class="spec-row">
+                <dt>Runtime</dt>
+                <dd>Rust and GTK4. No Electron or Chromium.</dd>
+              </div>
+              <div class="spec-row">
+                <dt>Overlay</dt>
+                <dd>X11, XWayland, and wlr-layer-shell Wayland.</dd>
+              </div>
+              <div class="spec-row">
+                <dt>Footprint</dt>
+                <dd>One binary under <code>~/.local/bin</code>.</dd>
+              </div>
+              <div class="spec-row">
+                <dt>Behaviour</dt>
+                <dd>Click-through, multi-monitor, settings persisted.</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-head reveal">
+            <h2>Every control is<br />two clicks away.</h2>
+            <p class="section-lede">
+              Position, size, hue, rotation, opacity, FPS. It all lives in one window, and it all saves as you go.
+            </p>
+          </div>
+          <div class="features">
+            <article class="feature reveal">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M5 3.5 19 10l-6.2 2.2L10 18.5 5 3.5Z" />
+                  <path d="M13.4 13.4 19 19" />
+                </svg>
+              </div>
+              <h3>Click-through by default</h3>
+              <p>The overlay sits above the game and ignores the mouse. Your aim keeps the pointer.</p>
+            </article>
+            <article class="feature reveal">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />
+                  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+                </svg>
+              </div>
+              <h3>28 crosshairs included</h3>
+              <p>Pick a built-in design or drop in an SVG or PNG of your own.</p>
+            </article>
+            <article class="feature reveal">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="m14.5 4.5 5 5L9 20H4v-5L14.5 4.5Z" />
+                  <path d="m12.5 6.5 5 5M4 20l3.5-3.5" />
+                </svg>
+              </div>
+              <h3>A designer in the app</h3>
+              <p>Draw, name, and save a crosshair without leaving the settings window.</p>
+            </article>
+            <article class="feature reveal">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M3 13h4l2.5-6 4 11 2.5-5h5" />
+                </svg>
+              </div>
+              <h3>FPS, where you look</h3>
+              <p>A floating counter with four corner presets and adjustable opacity.</p>
+            </article>
+            <article class="feature reveal">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="2.5" y="4.5" width="12" height="9" rx="1.5" />
+                  <rect x="9.5" y="10.5" width="12" height="9" rx="1.5" />
+                  <path d="M6 17.5h3M15.5 7h3" />
+                </svg>
+              </div>
+              <h3>Every display</h3>
+              <p>Centre it, offset it, or show it on every monitor. Follow-cursor is X11-only.</p>
+            </article>
+            <article class="feature reveal">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="2.5" y="6" width="19" height="12" rx="2" />
+                  <path d="M6.5 10h1M10.5 10h1M14.5 10h1M18.5 10h.1M8 14h8" />
+                </svg>
+              </div>
+              <h3>Tray and hotkey</h3>
+              <p><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> hides the crosshair. The tray brings it back.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="crosshairs">
+        <div class="container">
+          <div class="library-head reveal">
+            <h2>Start with a shape, then make it yours.</h2>
+            <p>All 28 built-in designs ship with the app, plus SVG and PNG import.</p>
+          </div>
+          <div class="library reveal" aria-label="A selection of built-in crosshairs">
+            <div class="tile" title="Cross" role="img" aria-label="Cross"><span class="tile-icon" style="--icon: url('assets/crosshairs/cross.svg')"></span></div>
+            <div class="tile" title="Cross thick" role="img" aria-label="Cross thick"><span class="tile-icon" style="--icon: url('assets/crosshairs/cross-thick.svg')"></span></div>
+            <div class="tile" title="Cross dot" role="img" aria-label="Cross with dot"><span class="tile-icon" style="--icon: url('assets/crosshairs/cross-dot.svg')"></span></div>
+            <div class="tile" title="Dot" role="img" aria-label="Dot"><span class="tile-icon" style="--icon: url('assets/crosshairs/dot.svg')"></span></div>
+            <div class="tile" title="Dot ring" role="img" aria-label="Dot inside a ring"><span class="tile-icon" style="--icon: url('assets/crosshairs/dot-ring.svg')"></span></div>
+            <div class="tile" title="Circle cross" role="img" aria-label="Circle cross"><span class="tile-icon" style="--icon: url('assets/crosshairs/circle-cross.svg')"></span></div>
+            <div class="tile" title="Circle plus" role="img" aria-label="Circle plus"><span class="tile-icon" style="--icon: url('assets/crosshairs/circle-plus.svg')"></span></div>
+            <div class="tile" title="Bracket" role="img" aria-label="Bracket"><span class="tile-icon" style="--icon: url('assets/crosshairs/bracket.svg')"></span></div>
+            <div class="tile" title="Brackets with dot" role="img" aria-label="Brackets with dot"><span class="tile-icon" style="--icon: url('assets/crosshairs/brackets-dot.svg')"></span></div>
+            <div class="tile" title="Diamond" role="img" aria-label="Diamond"><span class="tile-icon" style="--icon: url('assets/crosshairs/diamond.svg')"></span></div>
+            <div class="tile" title="Scope" role="img" aria-label="Scope"><span class="tile-icon" style="--icon: url('assets/crosshairs/scope.svg')"></span></div>
+            <div class="tile" title="Square" role="img" aria-label="Square"><span class="tile-icon" style="--icon: url('assets/crosshairs/square.svg')"></span></div>
+            <div class="tile" title="Triangle" role="img" aria-label="Triangle"><span class="tile-icon" style="--icon: url('assets/crosshairs/triangle.svg')"></span></div>
+            <div class="tile" title="Plus" role="img" aria-label="Plus"><span class="tile-icon" style="--icon: url('assets/crosshairs/plus.svg')"></span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="settings">
+        <div class="container shot">
+          <div class="shot-copy reveal">
+            <h2>Your settings,<br />not ours.</h2>
+            <p>
+              Cream, light, dark, and AMOLED palettes. The preview updates as you drag, and every change is saved the moment you make it.
+            </p>
+            <ul class="shot-points">
+              <li>Live preview with size, hue, rotation, and opacity.</li>
+              <li>Built-in picker and your imported crosshairs.</li>
+              <li>FPS pill and position controls in the same window.</li>
+            </ul>
+          </div>
+          <figure class="shot-figure reveal">
+            <div class="shot-frame">
+              <img
+                src="assets/screenshot.png"
+                width="664"
+                height="954"
+                loading="lazy"
+                alt="Crosshair Linux settings window in the cream palette, showing colour mode, crosshair preview, size, colour hue, and rotation controls."
+              />
+            </div>
+            <figcaption>The settings window, in the cream palette.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="install-band" id="install">
+        <div class="container install">
+          <div class="reveal">
+            <h2>Ready in one command.</h2>
+            <p>
+              Clone, install, launch. If no release binary is present, the installer builds one with Cargo.
+            </p>
+            <p class="install-note">
+              Requires GTK 4.10 or newer. GNOME falls back to XWayland; Sway, Hyprland, and KWin use the native overlay.
+            </p>
+          </div>
+          <div class="command reveal">
+            <div class="command-bar">
+              <span>Terminal</span>
+              <button
+                class="copy"
+                id="copy-command"
+                type="button"
+                data-copy="git clone https://github.com/DexytF3/crosshair-linux.git
+cd crosshair-linux
+./install.sh"
+                aria-describedby="copy-status"
+              >
+                Copy
+              </button>
+            </div>
+            <pre><span class="prompt">$</span> git clone https://github.com/DexytF3/crosshair-linux.git
+<span class="prompt">$</span> cd crosshair-linux
+<span class="prompt">$</span> ./install.sh
+
+<span class="comment"># launch it from your app menu, or run crosshair-linux</span></pre>
+            <span id="copy-status" class="visually-hidden" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <a class="wordmark" href="#top">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <circle cx="12" cy="12" r="6.5" />
+                <path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5" />
+                <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+              </svg>
+              Crosshair Linux
+            </a>
+            <p>A native crosshair overlay for Linux, written in Rust and GTK4.</p>
+          </div>
+          <div class="footer-col">
+            <h3>Project</h3>
+            <ul>
+              <li><a href="#features">Features</a></li>
+              <li><a href="#crosshairs">Crosshairs</a></li>
+              <li><a href="#install">Install</a></li>
+              <li><a href="https://github.com/DexytF3/crosshair-linux/blob/main/THREAT_MODEL.md">Threat model</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h3>Elsewhere</h3>
+            <ul>
+              <li><a href="https://github.com/DexytF3/crosshair-linux">GitHub</a></li>
+              <li><a href="https://github.com/DexytF3/crosshair-linux/releases">Releases</a></li>
+              <li><a href="https://github.com/dilates/crosshair">Dilates Crosshair</a></li>
+              <li><a href="https://github.com/DexytF3/crosshair-linux/blob/main/LICENSE">MIT license</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <p>
+            © 2026 Crosshair Linux. Made with AI (Aka Vibe-coded). Forked from
+            <a href="https://github.com/dilates/crosshair">Dilates Crosshair</a>.
+          </p>
+          <p><a href="#top">Back to top</a></p>
+        </div>
+      </div>
+    </footer>
+
+    <script src="ribbon.js" defer></script>
+    <script src="app.js" defer></script>
+  </body>
+</html>
