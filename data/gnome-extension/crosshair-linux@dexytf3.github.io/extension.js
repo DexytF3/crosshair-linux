@@ -80,6 +80,8 @@ class CrosshairService {
     }
 
     SetVisible(visible) {
+        if (this._visible === visible)
+            return;
         this._visible = visible;
         this._refresh();
     }
