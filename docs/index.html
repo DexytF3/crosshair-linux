@@ -17,7 +17,7 @@
     <meta property="og:title" content="Crosshair Linux: a native crosshair overlay" />
     <meta
       property="og:description"
-      content="Rust and GTK4. No Electron, no Chromium, no idle render loop. A crosshair overlay that stays out of the way."
+      content="Rust and GTK4. No Electron, no Chromium. A crosshair overlay that stays out of the way."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://dexytf3.github.io/crosshair-linux/" />
@@ -88,7 +88,7 @@
               <span class="hero-line">minus the weight.</span>
             </h1>
             <p class="hero-sub">
-              Native Rust and GTK4. No Electron, no Chromium, no idle render loop.
+              Native Rust and GTK4. No Electron, no Chromium.
             </p>
             <div class="hero-actions">
               <a class="btn btn-primary" href="#install">Install for Linux</a>
@@ -169,18 +169,16 @@
           </div>
           <div class="manifest">
             <div class="manifest-copy">
-              <p>
-                One native binary. GTK4 settings; a click-through surface over the game.
-              </p>
+              <p>One native binary; settings and overlay.</p>
             </div>
             <dl class="spec-list">
               <div class="spec-row">
                 <dt>Runtime</dt>
-                <dd>Rust and GTK4. No Electron or Chromium.</dd>
+                <dd>Rust and GTK4.</dd>
               </div>
               <div class="spec-row">
                 <dt>Overlay</dt>
-                <dd>X11, XWayland, wlr-layer-shell Wayland, and the GNOME Shell extension.</dd>
+                <dd>X11, XWayland, wlr-layer-shell, and GNOME.</dd>
               </div>
               <div class="spec-row">
                 <dt>Footprint</dt>
@@ -290,11 +288,22 @@
         </div>
       </section>
 
+      <section class="section tested" id="tested">
+        <div class="container">
+          <div class="section-head">
+            <h2>Tested in a real game.</h2>
+            <p class="section-lede">
+              Tested on <strong>Combat Master</strong> on Steam. Games with anti-cheat are not tested; use at your own risk.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section class="section" id="crosshairs">
         <div class="container">
           <div class="library-head">
             <h2>Start with a shape, then make it yours.</h2>
-            <p>All 28 built-in designs, plus SVG and PNG import.</p>
+            <p>All 28 designs, plus SVG and PNG.</p>
           </div>
           <div class="library" aria-label="A selection of built-in crosshairs">
             <div class="tile" title="Cross" role="img" aria-label="Cross"><span class="tile-icon" style="--icon: url('assets/crosshairs/cross.svg')"></span></div>
@@ -320,10 +329,10 @@
           <div class="shot-copy">
             <h2>Your settings,<br />not ours.</h2>
             <p>
-              Cream, light, dark, and AMOLED palettes. The preview updates as you drag; every change is saved.
+              Four palettes. The preview updates live; every change is saved.
             </p>
             <ul class="shot-points">
-              <li>Live preview for every style control.</li>
+              <li>Live preview.</li>
               <li>Gap, arm length, thickness, and dot controls.</li>
               <li>Profiles, auto-hide, FPS, and position.</li>
             </ul>
@@ -348,10 +357,10 @@
           <div>
             <h2>Ready in one command.</h2>
             <p>
-              Clone and run the installer. It uses a compiled binary when present, otherwise builds one with Cargo.
+              Clone and run the installer. It uses the compiled binary, or builds one with Cargo.
             </p>
             <p class="install-note">
-              Needs GTK 4.10+. Source builds also need Rust 1.85+ and GTK development headers. Sway, Hyprland, and KWin use the native overlay; GNOME uses the bundled Shell extension (or XWayland until it is installed).
+              Needs GTK 4.10+. Source builds need Rust 1.85+ and GTK headers. Sway, Hyprland, and KWin use the native overlay; GNOME uses the bundled extension (XWayland until installed).
             </p>
             <p class="install-note">
               On GNOME Wayland, install the extension from Settings, then log out and back in.
@@ -366,7 +375,7 @@
               <pre><span class="prompt">$</span> sudo pacman -S --needed base-devel gtk4 wayland libx11 libxrandr</pre>
             </details>
             <p class="install-note install-warn">
-              Some games and anti-cheat systems block overlays. If it does not show in exclusive fullscreen, try borderless windowed.
+              If it does not show in exclusive fullscreen, try borderless windowed.
             </p>
           </div>
           <div class="command">

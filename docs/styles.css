@@ -706,6 +706,14 @@ code {
   color: var(--muted);
 }
 
+.tested {
+  padding-block: clamp(3rem, 5vw, 4.5rem);
+}
+
+.tested .section-head {
+  margin-bottom: 0;
+}
+
 .manifest {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);

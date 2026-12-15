@@ -18,8 +18,8 @@
 ![Crosshair Linux settings window](assets/screenshot.png)
 
 Crosshair Linux draws a small, click-through crosshair on top of your games and
-desktop. It stays out of the way: no Electron, no Chromium, no always-running
-render loop — just a native GTK4 app and a lightweight overlay backend.
+desktop. It stays out of the way: no Electron, no Chromium — just a native GTK4
+app and a lightweight overlay backend.
 
 There is a [website with a live preview and the full crosshair library](https://dexytf3.github.io/crosshair-linux/).
 
@@ -48,6 +48,13 @@ general options.
 - Cream, light, dark, and AMOLED palettes (cream is the default)
 - Settings persist automatically; the overlay renders only when something changes
 
+## Tested
+
+- **Combat Master** on Steam — tested and working.
+
+Working on games with anti-cheat is not tested. Use Crosshair Linux with
+anti-cheat-protected games at your own risk.
+
 ## Install
 
 ### Requirements
@@ -63,8 +70,8 @@ general options.
   then log out and back in so GNOME scans it. Without the extension, GNOME uses
   XWayland instead.
 
-Some games and anti-cheat systems block or flag overlays. Check the game's rules
-before use, and prefer borderless windowed mode if the overlay does not appear.
+Some games block overlays. Prefer borderless windowed mode if the overlay does
+not appear.
 
 ### Quick install (single command)
 
