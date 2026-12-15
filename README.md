@@ -46,10 +46,10 @@ general options.
 
 ## Tested
 
-- **Combat Master** on Steam — tested and working.
+Tested on **Combat Master** game on Steam.
 
-Working on games with anti-cheat is not tested. Use Crosshair Linux with
-anti-cheat-protected games at your own risk.
+Working on games with anti-cheat is not tested. Use Crosshair Linux at your own
+risk.
 
 ## Install
 
