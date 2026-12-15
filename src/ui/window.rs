@@ -1969,6 +1969,8 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
             button.set_sensitive(snapshot.follow_available);
             button.set_tooltip_text(Some(if snapshot.follow_available {
                 "Move the crosshair with the pointer"
+            } else if snapshot.backend == Some(Backend::Gnome) {
+                "Restart your session to load the updated GNOME extension, then Follow will work."
             } else if snapshot.wayland_session {
                 "Follow cursor needs the GNOME extension on Wayland. Install it under GNOME Wayland."
             } else {
@@ -1998,7 +2000,11 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
         }
     };
     if !snapshot.follow_available {
-        if snapshot.wayland_session {
+        if snapshot.backend == Some(Backend::Gnome) {
+            hint.push_str(
+                " Restart your session to load the updated GNOME extension, then Follow will work.",
+            );
+        } else if snapshot.wayland_session {
             hint.push_str(
                 " Follow cursor is unavailable until the GNOME extension is installed and connected.",
             );

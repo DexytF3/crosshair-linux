@@ -57,6 +57,7 @@ struct ControllerInner {
     profile_pinned: Cell<bool>,
     gnome_session: bool,
     gnome_extension: Cell<bool>,
+    gnome_follow: bool,
     ui: RefCell<Option<Rc<Ui>>>,
     tx: Sender<AppAction>,
     save_source: RefCell<Option<glib::SourceId>>,
@@ -76,6 +77,7 @@ impl Controller {
         let wayland_session = std::env::var_os("WAYLAND_DISPLAY").is_some();
         let gnome_session = crate::gnome::is_gnome_session();
         let gnome_extension = gnome_session && crate::gnome::available();
+        let gnome_follow = backend == Some(Backend::Gnome) && crate::gnome::supports_follow();
 
         let css_provider = gtk4::CssProvider::new();
         ui::theme::apply(&css_provider, config.theme);
@@ -110,6 +112,7 @@ impl Controller {
             profile_pinned: Cell::new(false),
             gnome_session,
             gnome_extension: Cell::new(gnome_extension),
+            gnome_follow,
             ui: RefCell::new(None),
             tx,
             save_source: RefCell::new(None),
@@ -128,7 +131,7 @@ impl Controller {
 
     fn follow_available(&self) -> bool {
         match self.inner.backend {
-            Some(Backend::Gnome) => true,
+            Some(Backend::Gnome) => self.inner.gnome_follow,
             Some(Backend::X11) => !self.inner.wayland_session,
             _ => false,
         }

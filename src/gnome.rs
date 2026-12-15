@@ -134,6 +134,18 @@ impl GnomeClient {
         Ok(displays)
     }
 
+    /// Ask the running extension whether it can track the Shell pointer for
+    /// Follow cursor. Older extension builds simply do not answer this method,
+    /// which keeps Follow disabled until the user logs in and GNOME loads the
+    /// updated extension.
+    pub fn supports_follow(&self) -> bool {
+        self.call("GetCapabilities", None, Some("(as)"))
+            .ok()
+            .and_then(|reply| reply.child_value(0).get::<Vec<String>>())
+            .map(|capabilities| capabilities.iter().any(|item| item == "follow"))
+            .unwrap_or(false)
+    }
+
     pub fn set_crosshair(
         &self,
         png: &[u8],
@@ -161,6 +173,12 @@ impl GnomeClient {
 pub fn available() -> bool {
     GnomeClient::connect()
         .map(|client| client.is_available())
+        .unwrap_or(false)
+}
+
+pub fn supports_follow() -> bool {
+    GnomeClient::connect()
+        .map(|client| client.supports_follow())
         .unwrap_or(false)
 }
 
@@ -213,5 +231,6 @@ mod tests {
         assert!(METADATA_JSON.contains(EXTENSION_UUID));
         assert!(EXTENSION_JS.contains(BUS_NAME));
         assert!(EXTENSION_JS.contains(INTERFACE));
+        assert!(EXTENSION_JS.contains("GetCapabilities"));
     }
 }

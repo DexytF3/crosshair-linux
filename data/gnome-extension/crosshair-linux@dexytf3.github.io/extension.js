@@ -42,6 +42,9 @@ const INTERFACE_XML = `
     <method name="ListMonitors">
       <arg type="a(ssiiiidb)" name="monitors" direction="out"/>
     </method>
+    <method name="GetCapabilities">
+      <arg type="as" name="capabilities" direction="out"/>
+    </method>
   </interface>
 </node>`;
 
@@ -143,6 +146,10 @@ class CrosshairService {
             monitor.geometry_scale ?? 1.0,
             index === primary,
         ]);
+    }
+
+    GetCapabilities() {
+        return ['follow', 'focus', 'monitors'];
     }
 
     _removeIcons() {
