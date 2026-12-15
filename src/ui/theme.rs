@@ -309,10 +309,6 @@ headerbar .master-toggle image {{
     margin-bottom: 0;
 }}
 
-.section-stack {{
-    margin-bottom: 4px;
-}}
-
 .row-card {{
     background-color: {card};
     background-image: none;
@@ -350,12 +346,6 @@ headerbar .master-toggle image {{
 .row-icon image {{
     color: {accent};
     -gtk-icon-size: 20px;
-}}
-
-.chevron {{
-    color: {muted};
-    font-size: 18px;
-    font-weight: 700;
 }}
 
 .value-pill {{
@@ -545,11 +535,6 @@ button.suggested-action label {{
     border-color: transparent;
 }}
 
-.toolbar-button {{
-    padding: 5px 12px;
-    min-height: 24px;
-}}
-
 switch {{
     background-color: {bg2};
     background-image: none;
@@ -665,22 +650,6 @@ spinbutton:focus-within {{
     font-size: 11px;
     font-weight: 400;
     color: {muted};
-}}
-
-.status-pill {{
-    font-size: 11px;
-    font-weight: 700;
-    padding: 3px 10px;
-    border-radius: 999px;
-    border: 1px solid {border_strong};
-    color: {text};
-    background-color: {card_alt};
-}}
-
-.status-pill.on {{
-    color: {on_accent};
-    background-color: {accent};
-    border-color: {accent};
 }}
 
 .preview-stage {{
@@ -830,15 +799,6 @@ spinbutton:focus-within {{
     font-size: 10px;
     font-weight: 400;
     color: {muted};
-}}
-
-.entry-invalid {{
-    border: 2px solid {danger};
-    box-shadow: none;
-}}
-
-.designer-grid {{
-    border-spacing: 8px;
 }}
 
 popover > contents,

@@ -42,10 +42,6 @@ pub fn builtin_svg(name: &str) -> Option<&'static str> {
         .find_map(|(n, svg)| (*n == name).then_some(*svg))
 }
 
-pub fn builtin_source(name: &str) -> String {
-    format!("builtin:{name}")
-}
-
 pub fn pretty_name(filename: &str) -> String {
     let stem = filename
         .rsplit_once('.')
@@ -53,5 +49,3 @@ pub fn pretty_name(filename: &str) -> String {
         .unwrap_or(filename);
     stem.replace(['-', '_'], " ")
 }
-
-pub static ICON_PNG: &[u8] = include_bytes!("../assets/icon.png");

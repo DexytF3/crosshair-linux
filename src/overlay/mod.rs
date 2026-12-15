@@ -10,7 +10,7 @@ pub mod wayland;
 pub mod x11;
 
 use crate::model::{DisplayInfo, Position, Style};
-use calloop::channel::{channel, Channel, Sender};
+use calloop::channel::{channel, Sender};
 use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,10 +25,6 @@ impl Backend {
             Self::X11 => "X11 / XWayland",
             Self::Wayland => "Wayland (wlr-layer-shell)",
         }
-    }
-
-    pub fn supports_follow(self) -> bool {
-        matches!(self, Self::X11)
     }
 }
 
@@ -190,8 +186,3 @@ pub fn followed_origin(display: &DisplayInfo, size: u32, position: &Position, po
         pointer.1 - s / 2 + position.y,
     )
 }
-
-/// Keep a channel receiver alive in the public API even though backends consume
-/// it internally. This is useful for feature detection and tests.
-#[allow(dead_code)]
-pub(crate) fn _rx_type_check(_rx: Channel<OverlayCommand>) {}
