@@ -38,7 +38,8 @@ general options.
 - Per-game profiles matched by window class, title, or process name
 - Auto-switch profiles when a game is focused, and auto-hide outside profiles or
   when the focused window is not fullscreen
-- Center, custom offset, and follow-cursor positioning (follow is X11-only)
+- Center, custom offset, and follow-cursor positioning (follow on X11 and the
+  GNOME extension)
 - Multi-monitor support, including "show on all displays"
 - Floating FPS counter with four corner presets and adjustable opacity
 - X11/XWayland and wlr-layer-shell Wayland overlay backends
@@ -251,8 +252,9 @@ The extension lives in
 `data/gnome-extension/crosshair-linux@dexytf3.github.io`. It exports a small
 session-bus service; the app renders the crosshair to a PNG and the extension
 shows it as a non-reactive actor in GNOME Shell's top chrome. The same service
-reports the focused window for profiles and auto-hide. There is no extra daemon
-and the overlay still only repaints when a setting changes.
+reports the focused window for profiles and auto-hide, and powers Follow cursor
+by tracking the Shell pointer. There is no extra daemon and the overlay still
+only repaints when a setting changes.
 
 To remove it, disable **Crosshair Linux Overlay** in the Extensions app and delete
 `~/.local/share/gnome-shell/extensions/crosshair-linux@dexytf3.github.io`.

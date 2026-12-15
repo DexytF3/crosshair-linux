@@ -67,6 +67,27 @@ impl GnomeOverlay {
 fn crosshair_placement(position: &Position, size: u32) -> (&'static str, i32, i32) {
     match position.mode {
         PositionMode::Pixel => ("pixel", position.x - size as i32 / 2, position.y - size as i32 / 2),
-        PositionMode::Center | PositionMode::Follow => ("center", position.x, position.y),
+        PositionMode::Follow => ("follow", position.x, position.y),
+        PositionMode::Center => ("center", position.x, position.y),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::PositionMode;
+
+    #[test]
+    fn follow_mode_is_sent_to_the_extension() {
+        let position = Position {
+            mode: PositionMode::Follow,
+            x: 12,
+            y: -8,
+            display: None,
+        };
+        assert_eq!(
+            crosshair_placement(&position, 64),
+            ("follow", 12, -8)
+        );
     }
 }

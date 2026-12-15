@@ -2,8 +2,8 @@
 //!
 //! The overlay lives in its own thread and never runs a render loop. It renders
 //! once per settings change and sleeps until the next command. The only
-//! exception is follow-cursor mode on X11, which reacts to pointer motion
-//! events instead of polling.
+//! exception is follow-cursor mode, which reacts to pointer motion events on
+//! X11 and follows the Shell pointer while the GNOME extension is connected.
 
 pub mod fps;
 pub mod gnome;
@@ -31,7 +31,7 @@ impl Backend {
     }
 
     pub fn supports_follow(self) -> bool {
-        matches!(self, Self::X11)
+        matches!(self, Self::X11 | Self::Gnome)
     }
 }
 

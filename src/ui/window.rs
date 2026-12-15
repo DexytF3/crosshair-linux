@@ -25,6 +25,8 @@ pub struct Ui {
     pub thumb_cache: ThumbCache,
 
     pub overlay_toggle: gtk4::ToggleButton,
+    pub master_toggle: gtk4::ToggleButton,
+    pub master_label: gtk4::Label,
     pub theme_buttons: RefCell<Vec<(Theme, gtk4::ToggleButton)>>,
 
     pub preview_picture: gtk4::Picture,
@@ -138,14 +140,17 @@ fn row_card() -> gtk4::Box {
     card
 }
 
-fn icon_disc(icon: &str) -> gtk4::Box {
-    let disc = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+fn icon_disc(icon: &str) -> gtk4::CenterBox {
+    let disc = gtk4::CenterBox::new();
     disc.add_css_class("row-icon");
     disc.set_halign(gtk4::Align::Center);
     disc.set_valign(gtk4::Align::Center);
+    disc.set_size_request(42, 42);
     let image = gtk4::Image::from_icon_name(icon);
     image.set_pixel_size(20);
-    disc.append(&image);
+    image.set_halign(gtk4::Align::Center);
+    image.set_valign(gtk4::Align::Center);
+    disc.set_center_widget(Some(&image));
     disc
 }
 
@@ -200,6 +205,54 @@ fn heading(title: &str, subtitle: Option<&str>) -> gtk4::Box {
         box_.append(&sub);
     }
     box_
+}
+
+fn tutorial_step(number: &str, text: &str) -> gtk4::Box {
+    let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
+    row.set_valign(gtk4::Align::Start);
+    let badge = gtk4::Label::new(Some(number));
+    badge.add_css_class("step-badge");
+    badge.set_valign(gtk4::Align::Start);
+    let label = gtk4::Label::new(Some(text));
+    label.set_xalign(0.0);
+    label.set_wrap(true);
+    label.set_hexpand(true);
+    label.add_css_class("tutorial-text");
+    row.append(&badge);
+    row.append(&label);
+    row
+}
+
+fn tutorial_card() -> gtk4::Box {
+    let card = gtk4::Box::new(gtk4::Orientation::Vertical, 8);
+    card.add_css_class("row-card");
+    card.add_css_class("tutorial-card");
+    card.set_valign(gtk4::Align::Start);
+    card.set_width_request(184);
+
+    let title = gtk4::Label::new(Some("How to make one"));
+    title.set_xalign(0.0);
+    title.add_css_class("row-title");
+    card.append(&title);
+    card.append(&tutorial_step("1", "Focus the game window."));
+    card.append(&tutorial_step(
+        "2",
+        "Name it and fill in Window class. Title and process are optional.",
+    ));
+    card.append(&tutorial_step("3", "Click Save current style as profile."));
+    card.append(&tutorial_step(
+        "4",
+        "Turn on Switch profiles automatically.",
+    ));
+
+    let note = gtk4::Label::new(Some(
+        "Leave the matchers empty to use the focused window. Window class is the most reliable match.",
+    ));
+    note.set_xalign(0.0);
+    note.set_wrap(true);
+    note.add_css_class("hint");
+    card.append(&note);
+    card
 }
 
 fn slider_row(title: &str, scale: &gtk4::Scale, value: &gtk4::Label) -> gtk4::Box {
@@ -277,7 +330,7 @@ pub fn build(
         .application(app)
         .title(APP_NAME)
         .icon_name(crate::model::APP_ID)
-        .default_width(640)
+        .default_width(700)
         .default_height(930)
         .build();
     window.set_hide_on_close(true);
@@ -350,6 +403,22 @@ pub fn build(
     brand.append(&brand_icon);
     brand.append(&brand_text);
     header.set_title_widget(Some(&brand));
+
+    // Master switch: the same state as the floating Overlay pill, but visible
+    // from anywhere in the window, including the top of the settings list.
+    let master_toggle = gtk4::ToggleButton::new();
+    master_toggle.add_css_class("master-toggle");
+    master_toggle.set_valign(gtk4::Align::Center);
+    master_toggle.set_tooltip_text(Some("Switch the crosshair overlay on or off"));
+    let master_content = gtk4::Box::new(gtk4::Orientation::Horizontal, 7);
+    master_content.set_valign(gtk4::Align::Center);
+    let master_icon = gtk4::Image::from_icon_name("system-shutdown-symbolic");
+    let master_label = gtk4::Label::new(Some("Off"));
+    master_content.append(&master_icon);
+    master_content.append(&master_label);
+    master_toggle.set_child(Some(&master_content));
+    header.pack_end(&master_toggle);
+
     window.set_titlebar(Some(&header));
 
     // ------------------------------------------------------------------
@@ -716,7 +785,11 @@ pub fn build(
     profile_status.set_wrap(true);
     profile_status.add_css_class("hint");
     profiles_card.append(&profile_status);
-    content.append(&profiles_card);
+    let games_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
+    profiles_card.set_hexpand(true);
+    games_row.append(&profiles_card);
+    games_row.append(&tutorial_card());
+    content.append(&games_row);
 
     let auto_hide_card = row_card();
     auto_hide_card.append(&heading(
@@ -949,6 +1022,16 @@ pub fn build(
         let controller = controller.clone();
         let sync = sync.clone();
         overlay_toggle.connect_toggled(move |button| {
+            if sync.get() {
+                return;
+            }
+            controller.set_enabled(button.is_active());
+        });
+    }
+    {
+        let controller = controller.clone();
+        let sync = sync.clone();
+        master_toggle.connect_toggled(move |button| {
             if sync.get() {
                 return;
             }
@@ -1290,6 +1373,8 @@ pub fn build(
         sync,
         thumb_cache: RefCell::new(HashMap::new()),
         overlay_toggle,
+        master_toggle,
+        master_label,
         theme_buttons: RefCell::new(theme_buttons),
         preview_picture,
         preview_caption,
@@ -1667,6 +1752,8 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
     } else {
         ui.overlay_toggle.remove_css_class("active");
     }
+    ui.master_toggle.set_active(config.overlay_on);
+    ui.master_label.set_text(if config.overlay_on { "On" } else { "Off" });
 
     // Theme
     for (theme, button) in ui.theme_buttons.borrow().iter() {
@@ -1882,8 +1969,10 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
             button.set_sensitive(snapshot.follow_available);
             button.set_tooltip_text(Some(if snapshot.follow_available {
                 "Move the crosshair with the pointer"
+            } else if snapshot.wayland_session {
+                "Follow cursor needs the GNOME extension on Wayland. Install it under GNOME Wayland."
             } else {
-                "Follow cursor is not available on Wayland"
+                "Follow cursor needs the X11 overlay backend"
             }));
         }
     }
@@ -1908,8 +1997,14 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
                 .to_string()
         }
     };
-    if snapshot.wayland_session {
-        hint.push_str(" Wayland does not support follow-cursor or snap-to-cursor.");
+    if !snapshot.follow_available {
+        if snapshot.wayland_session {
+            hint.push_str(
+                " Follow cursor is unavailable until the GNOME extension is installed and connected.",
+            );
+        } else {
+            hint.push_str(" Follow cursor needs the X11 overlay backend.");
+        }
     }
     ui.position_hint.set_text(&hint);
 

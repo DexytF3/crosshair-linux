@@ -249,6 +249,41 @@ headerbar .window-button.maximize {{
     font-weight: 400;
 }}
 
+headerbar .master-toggle {{
+    background-color: {bg2};
+    background-image: none;
+    border: 1px solid {border};
+    border-radius: 999px;
+    box-shadow: none;
+    min-height: 26px;
+    padding: 3px 11px;
+    color: {muted};
+}}
+
+headerbar .master-toggle:hover {{
+    border-color: {border_strong};
+}}
+
+headerbar .master-toggle:checked {{
+    background-color: {accent};
+    border-color: {accent};
+    color: {on_accent};
+}}
+
+headerbar .master-toggle:checked image,
+headerbar .master-toggle:checked label {{
+    color: {on_accent};
+}}
+
+headerbar .master-toggle label {{
+    font-size: 11px;
+    font-weight: 700;
+}}
+
+headerbar .master-toggle image {{
+    -gtk-icon-size: 14px;
+}}
+
 /* ------------------------------------------------------------------ */
 /* Page structure                                                      */
 /* ------------------------------------------------------------------ */
@@ -315,6 +350,31 @@ headerbar .window-button.maximize {{
 .row-icon image {{
     color: {accent};
     -gtk-icon-size: 20px;
+}}
+
+.tutorial-card {{
+    background-color: {card_alt};
+    border-color: {border};
+}}
+
+.step-badge {{
+    min-width: 20px;
+    min-height: 20px;
+    border-radius: 999px;
+    background-color: {accent_soft};
+    color: {accent};
+    font-size: 11px;
+    font-weight: 700;
+    padding: 0;
+}}
+
+.tutorial-text {{
+    font-size: 11px;
+    color: {text};
+}}
+
+.tutorial-card .hint {{
+    margin-top: 2px;
 }}
 
 .chevron {{

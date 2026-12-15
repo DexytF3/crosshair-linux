@@ -57,6 +57,8 @@ class CrosshairService {
         this._mode = 'center';
         this._display = '';
         this._allDisplays = false;
+        this._followId = 0;
+        this._followMonitor = null;
     }
 
     export() {
@@ -64,6 +66,7 @@ class CrosshairService {
     }
 
     destroy() {
+        this._stopFollow();
         this._removeIcons();
         this._impl.unexport();
     }
@@ -88,6 +91,7 @@ class CrosshairService {
 
     Clear() {
         this._png = null;
+        this._stopFollow();
         this._removeIcons();
     }
 
@@ -142,6 +146,7 @@ class CrosshairService {
     }
 
     _removeIcons() {
+        this._stopFollow();
         for (const icon of this._icons) {
             Main.layoutManager.removeChrome(icon);
             icon.destroy();
@@ -149,14 +154,39 @@ class CrosshairService {
         this._icons = [];
     }
 
+    _pointer() {
+        const [x, y] = global.get_pointer();
+        return {x, y};
+    }
+
+    _monitorAt(point) {
+        const monitors = Main.layoutManager.monitors;
+        if (monitors.length === 0 || !point)
+            return null;
+        const found = monitors.find(monitor =>
+            point.x >= monitor.x && point.x < monitor.x + monitor.width &&
+            point.y >= monitor.y && point.y < monitor.y + monitor.height);
+        if (found)
+            return found;
+        const primary = Main.layoutManager.primaryIndex;
+        if (primary >= 0 && primary < monitors.length)
+            return monitors[primary];
+        return monitors[0];
+    }
+
     _refresh() {
         this._removeIcons();
         if (!this._visible || !this._png || this._png.length === 0)
             return;
 
-        const monitors = this._monitorsForTarget();
+        const follow = this._mode === 'follow';
+        const point = follow ? this._pointer() : null;
+        const monitors = follow
+            ? [this._monitorAt(point)].filter(monitor => monitor !== null)
+            : this._monitorsForTarget();
         if (monitors.length === 0)
             return;
+        this._followMonitor = follow ? monitors[0] : null;
 
         let bytes;
         try {
@@ -170,7 +200,10 @@ class CrosshairService {
             const size = this._size;
             let x;
             let y;
-            if (this._mode === 'pixel') {
+            if (follow) {
+                x = point.x - size / 2 + this._x;
+                y = point.y - size / 2 + this._y;
+            } else if (this._mode === 'pixel') {
                 x = monitor.x + this._x;
                 y = monitor.y + this._y;
             } else {
@@ -188,6 +221,44 @@ class CrosshairService {
             Main.layoutManager.addTopChrome(icon);
             this._icons.push(icon);
         }
+
+        if (follow)
+            this._startFollow();
+    }
+
+    _startFollow() {
+        this._stopFollow();
+        if (this._icons.length !== 1 || this._mode !== 'follow')
+            return;
+        let last = null;
+        this._followId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+            if (!this._visible || this._mode !== 'follow' || this._icons.length !== 1) {
+                this._followId = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            const point = this._pointer();
+            if (last && last.x === point.x && last.y === point.y)
+                return GLib.SOURCE_CONTINUE;
+            last = point;
+            const monitor = this._monitorAt(point);
+            if (monitor !== this._followMonitor) {
+                this._followId = 0;
+                this._refresh();
+                return GLib.SOURCE_REMOVE;
+            }
+            const size = this._size;
+            this._icons[0].set_position(
+                Math.round(point.x - size / 2 + this._x),
+                Math.round(point.y - size / 2 + this._y));
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _stopFollow() {
+        if (!this._followId)
+            return;
+        GLib.source_remove(this._followId);
+        this._followId = 0;
     }
 
     _monitorsForTarget() {

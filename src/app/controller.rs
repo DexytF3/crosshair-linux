@@ -126,11 +126,19 @@ impl Controller {
         self.inner.config.borrow().clone()
     }
 
+    fn follow_available(&self) -> bool {
+        match self.inner.backend {
+            Some(Backend::Gnome) => true,
+            Some(Backend::X11) => !self.inner.wayland_session,
+            _ => false,
+        }
+    }
+
     pub fn snapshot(&self) -> UiSnapshot {
         let config = self.inner.config.borrow().clone();
         let displays = self.inner.displays.borrow().clone();
         let effective = overlay::target_display(&displays, &config.position).map(|d| d.id.clone());
-        let follow_available = self.inner.backend.map_or(false, Backend::supports_follow) && !self.inner.wayland_session;
+        let follow_available = self.follow_available();
         UiSnapshot {
             config,
             backend: self.inner.backend,
@@ -443,10 +451,10 @@ impl Controller {
 
     pub fn set_position_mode(&self, mode: PositionMode) {
         {
-            let mut cfg = self.inner.config.borrow_mut();
-            if mode == PositionMode::Follow && (self.inner.wayland_session || !self.inner.backend.map_or(false, Backend::supports_follow)) {
+            if mode == PositionMode::Follow && !self.follow_available() {
                 return;
             }
+            let mut cfg = self.inner.config.borrow_mut();
             cfg.position.mode = mode;
             self.mirror_edit_to_profile(&mut cfg);
         }
