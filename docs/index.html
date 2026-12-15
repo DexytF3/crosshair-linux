@@ -11,7 +11,7 @@
     <link rel="canonical" href="https://dexytf3.github.io/crosshair-linux/" />
     <meta
       name="description"
-      content="A minimal, click-through crosshair overlay for Linux. Rust and GTK4, with 28 built-in designs, a parametric custom shape, per-game profiles, auto-hide, an FPS pill, and native X11, Wayland, and GNOME support."
+      content="A minimal, click-through crosshair overlay for Linux. Rust and GTK4, with 28 built-in designs, a parametric custom shape, an FPS pill, and native X11 and Wayland backends."
     />
     <meta name="theme-color" content="#0b0a10" />
     <meta property="og:title" content="Crosshair Linux: a native crosshair overlay" />
@@ -178,7 +178,7 @@
               </div>
               <div class="spec-row">
                 <dt>Overlay</dt>
-                <dd>X11, XWayland, wlr-layer-shell, and GNOME.</dd>
+                <dd>X11, XWayland, and wlr-layer-shell Wayland.</dd>
               </div>
               <div class="spec-row">
                 <dt>Footprint</dt>
@@ -198,7 +198,7 @@
           <div class="section-head">
             <h2>One window,<br />every setting.</h2>
             <p class="section-lede">
-              Position, shape, profiles, and FPS, saved as you go.
+              Position, shape, and FPS, saved as you go.
             </p>
           </div>
           <div class="features">
@@ -235,28 +235,6 @@
             <article class="feature">
               <div class="feature-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                  <rect x="3.5" y="4" width="17" height="14" rx="2" />
-                  <path d="M3.5 9h17M7 20h10M8 16.5V18M16 16.5V18" />
-                  <circle cx="12" cy="12.5" r="1.4" fill="currentColor" stroke="none" />
-                </svg>
-              </div>
-              <h3>Profiles per game</h3>
-              <p>Match by window class, title, or process.</p>
-            </article>
-            <article class="feature">
-              <div class="feature-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                  <path d="M3 12s3.5-5.5 9-5.5S21 12 21 12s-3.5 5.5-9 5.5S3 12 3 12Z" />
-                  <path d="m4 4 16 16" />
-                  <circle cx="12" cy="12" r="2" />
-                </svg>
-              </div>
-              <h3>Hides itself</h3>
-              <p>Off non-fullscreen windows or outside profiles.</p>
-            </article>
-            <article class="feature">
-              <div class="feature-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                   <path d="M3 13h4l2.5-6 4 11 2.5-5h5" />
                 </svg>
               </div>
@@ -272,7 +250,7 @@
                 </svg>
               </div>
               <h3>Every display</h3>
-              <p>Center, offset, or all monitors. Follow: X11 or GNOME.</p>
+              <p>Center, offset, or all monitors. Follow on X11.</p>
             </article>
             <article class="feature">
               <div class="feature-icon" aria-hidden="true">
@@ -334,7 +312,7 @@
             <ul class="shot-points">
               <li>Live preview.</li>
               <li>Gap, arm length, thickness, and dot controls.</li>
-              <li>Profiles, auto-hide, FPS, and position.</li>
+              <li>FPS, position, and display target.</li>
             </ul>
           </div>
           <figure class="shot-figure">
@@ -360,10 +338,7 @@
               Clone and run the installer. It uses the compiled binary, or builds one with Cargo.
             </p>
             <p class="install-note">
-              Needs GTK 4.10+. Source builds need Rust 1.85+ and GTK headers. Sway, Hyprland, and KWin use the native overlay; GNOME uses the bundled extension (XWayland until installed).
-            </p>
-            <p class="install-note">
-              On GNOME Wayland, install the extension from Settings, then log out and back in.
+              Needs GTK 4.10+. Source builds need Rust 1.85+ and GTK headers. Sway, Hyprland, and KWin use the native overlay; GNOME uses XWayland.
             </p>
             <details class="install-details">
               <summary>Build dependencies</summary>

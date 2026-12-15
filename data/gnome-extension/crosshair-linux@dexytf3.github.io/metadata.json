@@ -1,9 +1,0 @@
-{
-  "uuid": "crosshair-linux@dexytf3.github.io",
-  "name": "Crosshair Linux Overlay",
-  "description": "Draws the Crosshair Linux overlay above fullscreen windows on GNOME Wayland and reports the focused window so per-game profiles and auto-hide work.",
-  "version": 2,
-  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
-  "session-modes": ["user"],
-  "url": "https://github.com/DexytF3/crosshair-linux"
-}

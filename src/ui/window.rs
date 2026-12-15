@@ -71,21 +71,6 @@ pub struct Ui {
     pub display_note: gtk4::Label,
     pub all_displays_switch: gtk4::Switch,
 
-    pub auto_switch_switch: gtk4::Switch,
-    pub auto_hide_switch: gtk4::Switch,
-    pub fullscreen_hide_switch: gtk4::Switch,
-    pub profile_name: gtk4::Entry,
-    pub profile_class: gtk4::Entry,
-    pub profile_title: gtk4::Entry,
-    pub profile_process: gtk4::Entry,
-    pub profile_add: gtk4::Button,
-    pub profile_status: gtk4::Label,
-    pub profiles_box: gtk4::Box,
-    pub auto_hide_hint: gtk4::Label,
-    pub gnome_card: gtk4::Box,
-    pub gnome_hint: gtk4::Label,
-    pub gnome_install: gtk4::Button,
-
     pub mode_buttons: RefCell<Vec<(PositionMode, gtk4::ToggleButton)>>,
     pub offset_x: gtk4::SpinButton,
     pub offset_y: gtk4::SpinButton,
@@ -205,54 +190,6 @@ fn heading(title: &str, subtitle: Option<&str>) -> gtk4::Box {
         box_.append(&sub);
     }
     box_
-}
-
-fn tutorial_step(number: &str, text: &str) -> gtk4::Box {
-    let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
-    row.set_valign(gtk4::Align::Start);
-    let badge = gtk4::Label::new(Some(number));
-    badge.add_css_class("step-badge");
-    badge.set_valign(gtk4::Align::Start);
-    let label = gtk4::Label::new(Some(text));
-    label.set_xalign(0.0);
-    label.set_wrap(true);
-    label.set_hexpand(true);
-    label.add_css_class("tutorial-text");
-    row.append(&badge);
-    row.append(&label);
-    row
-}
-
-fn tutorial_card() -> gtk4::Box {
-    let card = gtk4::Box::new(gtk4::Orientation::Vertical, 8);
-    card.add_css_class("row-card");
-    card.add_css_class("tutorial-card");
-    card.set_valign(gtk4::Align::Start);
-    card.set_width_request(184);
-
-    let title = gtk4::Label::new(Some("How to make one"));
-    title.set_xalign(0.0);
-    title.add_css_class("row-title");
-    card.append(&title);
-    card.append(&tutorial_step("1", "Focus the game window."));
-    card.append(&tutorial_step(
-        "2",
-        "Name it and fill in Window class. Title and process are optional.",
-    ));
-    card.append(&tutorial_step("3", "Click Save current style as profile."));
-    card.append(&tutorial_step(
-        "4",
-        "Turn on Switch profiles automatically.",
-    ));
-
-    let note = gtk4::Label::new(Some(
-        "Leave the matchers empty to use the focused window. Window class is the most reliable match.",
-    ));
-    note.set_xalign(0.0);
-    note.set_wrap(true);
-    note.add_css_class("hint");
-    card.append(&note);
-    card
 }
 
 fn slider_row(title: &str, scale: &gtk4::Scale, value: &gtk4::Label) -> gtk4::Box {
@@ -724,98 +661,6 @@ pub fn build(
     content.append(&display_card);
 
     // ------------------------------------------------------------------
-    // Games: per-game profiles and auto-hide
-    // ------------------------------------------------------------------
-    content.append(&section_label("Games"));
-    let auto_switch_switch = gtk4::Switch::new();
-    let auto_hide_switch = gtk4::Switch::new();
-    let fullscreen_hide_switch = gtk4::Switch::new();
-    let profiles_card = row_card();
-    profiles_card.append(&heading(
-        "Per-game profiles",
-        Some("Save the current style and position, then match it by window class, title, or process."),
-    ));
-    profiles_card.append(&switch_row(
-        "view-grid-symbolic",
-        "Switch profiles automatically",
-        "Use the matching profile whenever its game window is focused.",
-        &auto_switch_switch,
-    ));
-
-    let profile_grid = gtk4::Grid::new();
-    profile_grid.set_column_spacing(12);
-    profile_grid.set_row_spacing(8);
-    profile_grid.set_hexpand(true);
-    let profile_name = gtk4::Entry::new();
-    profile_name.set_placeholder_text(Some("Profile name"));
-    profile_name.set_hexpand(true);
-    let profile_class = gtk4::Entry::new();
-    profile_class.set_placeholder_text(Some("Window class, e.g. cs2"));
-    profile_class.set_hexpand(true);
-    profile_class.add_css_class("mono");
-    let profile_title = gtk4::Entry::new();
-    profile_title.set_placeholder_text(Some("Title contains (optional)"));
-    profile_title.set_hexpand(true);
-    let profile_process = gtk4::Entry::new();
-    profile_process.set_placeholder_text(Some("Process name (optional)"));
-    profile_process.set_hexpand(true);
-    profile_process.add_css_class("mono");
-    profile_grid.attach(&field_label("Name"), 0, 0, 1, 1);
-    profile_grid.attach(&profile_name, 1, 0, 1, 1);
-    profile_grid.attach(&field_label("Window class"), 0, 1, 1, 1);
-    profile_grid.attach(&profile_class, 1, 1, 1, 1);
-    profile_grid.attach(&field_label("Title"), 0, 2, 1, 1);
-    profile_grid.attach(&profile_title, 1, 2, 1, 1);
-    profile_grid.attach(&field_label("Process"), 0, 3, 1, 1);
-    profile_grid.attach(&profile_process, 1, 3, 1, 1);
-    profiles_card.append(&profile_grid);
-
-    let profile_add = gtk4::Button::with_label("Save current style as profile");
-    profile_add.add_css_class("ghost-button");
-    profile_add.set_halign(gtk4::Align::Start);
-    profile_add.set_tooltip_text(Some(
-        "Store the current crosshair and position. Empty matchers use the focused window.",
-    ));
-    profiles_card.append(&profile_add);
-
-    let profiles_box = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
-    profiles_card.append(&profiles_box);
-    let profile_status = gtk4::Label::new(None);
-    profile_status.set_xalign(0.0);
-    profile_status.set_wrap(true);
-    profile_status.add_css_class("hint");
-    profiles_card.append(&profile_status);
-    let games_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
-    profiles_card.set_hexpand(true);
-    games_row.append(&profiles_card);
-    games_row.append(&tutorial_card());
-    content.append(&games_row);
-
-    let auto_hide_card = row_card();
-    auto_hide_card.append(&heading(
-        "Auto-hide",
-        Some("Hide the overlay when the focused window is not a game."),
-    ));
-    auto_hide_card.append(&switch_row(
-        "view-conceal-symbolic",
-        "Hide outside profiles",
-        "Show the crosshair only while a window matches one of your profiles.",
-        &auto_hide_switch,
-    ));
-    auto_hide_card.append(&switch_row(
-        "view-fullscreen-symbolic",
-        "Hide when not fullscreen",
-        "Show the crosshair only while the focused window is fullscreen.",
-        &fullscreen_hide_switch,
-    ));
-    let auto_hide_hint = gtk4::Label::new(None);
-    auto_hide_hint.set_xalign(0.0);
-    auto_hide_hint.set_wrap(true);
-    auto_hide_hint.add_css_class("hint");
-    auto_hide_card.append(&auto_hide_hint);
-    content.append(&auto_hide_card);
-
-    // ------------------------------------------------------------------
     // FPS monitor
     // ------------------------------------------------------------------
     content.append(&section_label("FPS Monitor"));
@@ -918,23 +763,6 @@ pub fn build(
     hotkey_status.add_css_class("hint");
     hotkey_card.append(&hotkey_status);
     content.append(&hotkey_card);
-
-    let gnome_card = row_card();
-    gnome_card.append(&heading(
-        "GNOME Wayland",
-        Some("GNOME does not support wlr-layer-shell. The bundled extension draws the overlay in the Shell instead."),
-    ));
-    let gnome_hint = gtk4::Label::new(None);
-    gnome_hint.set_xalign(0.0);
-    gnome_hint.set_wrap(true);
-    gnome_hint.add_css_class("hint");
-    gnome_card.append(&gnome_hint);
-    let gnome_install = gtk4::Button::with_label("Install GNOME extension");
-    gnome_install.add_css_class("ghost-button");
-    gnome_install.set_halign(gtk4::Align::Start);
-    gnome_card.append(&gnome_install);
-    gnome_card.set_visible(false);
-    content.append(&gnome_card);
 
     let backend_card = row_card();
     let backend_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 14);
@@ -1317,55 +1145,6 @@ pub fn build(
         let controller = controller.clone();
         quit_button.connect_clicked(move |_| controller.quit());
     }
-    {
-        let controller = controller.clone();
-        let sync = sync.clone();
-        auto_switch_switch.connect_active_notify(move |switch| {
-            if sync.get() {
-                return;
-            }
-            controller.set_auto_switch_profiles(switch.is_active());
-        });
-    }
-    {
-        let controller = controller.clone();
-        let sync = sync.clone();
-        auto_hide_switch.connect_active_notify(move |switch| {
-            if sync.get() {
-                return;
-            }
-            controller.set_auto_hide_unmatched(switch.is_active());
-        });
-    }
-    {
-        let controller = controller.clone();
-        let sync = sync.clone();
-        fullscreen_hide_switch.connect_active_notify(move |switch| {
-            if sync.get() {
-                return;
-            }
-            controller.set_auto_hide_not_fullscreen(switch.is_active());
-        });
-    }
-    {
-        let controller = controller.clone();
-        let name_entry = profile_name.clone();
-        let class_entry = profile_class.clone();
-        let title_entry = profile_title.clone();
-        let process_entry = profile_process.clone();
-        profile_add.connect_clicked(move |_| {
-            controller.add_profile(
-                &name_entry.text(),
-                &class_entry.text(),
-                &title_entry.text(),
-                &process_entry.text(),
-            );
-        });
-    }
-    {
-        let controller = controller.clone();
-        gnome_install.connect_clicked(move |_| controller.install_gnome_extension());
-    }
 
     let customs = gallery::custom_crosshairs(controller.config().custom_dir.as_deref());
     let ui = Rc::new(Ui {
@@ -1414,20 +1193,6 @@ pub fn build(
         display_ids: RefCell::new(Vec::new()),
         display_note,
         all_displays_switch,
-        auto_switch_switch,
-        auto_hide_switch,
-        fullscreen_hide_switch,
-        profile_name,
-        profile_class,
-        profile_title,
-        profile_process,
-        profile_add,
-        profile_status,
-        profiles_box,
-        auto_hide_hint,
-        gnome_card,
-        gnome_hint,
-        gnome_install,
         mode_buttons: RefCell::new(vec![
             (PositionMode::Center, center_button),
             (PositionMode::Pixel, custom_button),
@@ -1679,67 +1444,6 @@ fn update_crosshair_tabs(ui: &Ui) {
     ui.crosshair_actions.set_visible(ui.show_custom.get());
 }
 
-fn rebuild_profile_rows(controller: &Controller, ui: &Rc<Ui>) {
-    while let Some(child) = ui.profiles_box.first_child() {
-        ui.profiles_box.remove(&child);
-    }
-    let config = controller.config();
-    if config.profiles.is_empty() {
-        let empty = gtk4::Label::new(Some(
-            "No profiles yet. Focus a game and save the current style to create one.",
-        ));
-        empty.set_xalign(0.0);
-        empty.set_wrap(true);
-        empty.add_css_class("hint");
-        ui.profiles_box.append(&empty);
-        return;
-    }
-    for (index, profile) in config.profiles.iter().enumerate() {
-        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
-        row.add_css_class("profile-row");
-        let text = gtk4::Box::new(gtk4::Orientation::Vertical, 2);
-        text.set_hexpand(true);
-        let name = gtk4::Label::new(Some(&profile.name));
-        name.set_xalign(0.0);
-        name.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        name.add_css_class("row-title");
-        let matcher = gtk4::Label::new(Some(&profile.matcher_label()));
-        matcher.set_xalign(0.0);
-        matcher.set_wrap(true);
-        matcher.add_css_class("hint");
-        matcher.add_css_class("mono");
-        text.append(&name);
-        text.append(&matcher);
-        row.append(&text);
-
-        let load = gtk4::Button::with_label("Load");
-        load.add_css_class("ghost-button");
-        load.set_tooltip_text(Some("Copy this profile into the editor"));
-        {
-            let controller = controller.clone();
-            load.connect_clicked(move |_| controller.load_profile(index));
-        }
-        let update = gtk4::Button::with_label("Update");
-        update.add_css_class("ghost-button");
-        update.set_tooltip_text(Some("Overwrite this profile with the current style"));
-        {
-            let controller = controller.clone();
-            update.connect_clicked(move |_| controller.update_profile_from_current(index));
-        }
-        let delete = gtk4::Button::from_icon_name("user-trash-symbolic");
-        delete.add_css_class("ghost-button");
-        delete.set_tooltip_text(Some("Delete this profile"));
-        {
-            let controller = controller.clone();
-            delete.connect_clicked(move |_| controller.remove_profile(index));
-        }
-        row.append(&load);
-        row.append(&update);
-        row.append(&delete);
-        ui.profiles_box.append(&row);
-    }
-}
-
 pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
     let snapshot = controller.snapshot();
     let config = &snapshot.config;
@@ -1861,100 +1565,15 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
     }
     let display_note = if snapshot.displays.is_empty() {
         "No displays reported. The overlay backend may not be available.".to_string()
-    } else if snapshot.backend == Some(Backend::Gnome) {
-        "GNOME Shell extension; one click-through Shell actor per selected monitor.".to_string()
     } else if snapshot.backend == Some(Backend::Wayland) {
         "Native Wayland output via wlr-layer-shell; one surface per selected display.".to_string()
     } else if snapshot.wayland_session {
-        "Running through XWayland. GNOME does not implement wlr-layer-shell.".to_string()
+        "Running through XWayland.".to_string()
     } else {
         "X11 override-redirect overlay; one click-through window per selected display."
             .to_string()
     };
     ui.display_note.set_text(&display_note);
-
-    // Per-game profiles and auto-hide
-    ui.auto_switch_switch.set_active(config.auto_switch_profiles);
-    ui.auto_hide_switch.set_active(config.auto_hide_unmatched);
-    ui.fullscreen_hide_switch
-        .set_active(config.auto_hide_not_fullscreen);
-    let tracking = snapshot.tracker_source;
-    let tracking_ready = tracking.is_some();
-    ui.auto_switch_switch.set_sensitive(tracking_ready);
-    ui.auto_hide_switch.set_sensitive(tracking_ready);
-    ui.fullscreen_hide_switch.set_sensitive(tracking_ready);
-    let mut hide_hint = if let Some(source) = tracking {
-        if snapshot.wayland_session
-            && source.starts_with("X11")
-            && snapshot.gnome_session
-            && !snapshot.gnome_extension
-        {
-            "Focus tracking sees XWayland windows only. Install the bundled GNOME extension below for native Wayland games."
-                .to_string()
-        } else if snapshot.wayland_session && source.starts_with("X11") {
-            "Focus tracking sees XWayland windows only in this session, so native Wayland games need manual control."
-                .to_string()
-        } else {
-            format!("Focus tracking via {source}; the overlay still follows the master toggle.")
-        }
-    } else if snapshot.gnome_session && !snapshot.gnome_extension {
-        "Focus tracking needs the bundled GNOME extension. Install it below, then restart the app."
-            .to_string()
-    } else if snapshot.wayland_session {
-        "Focus tracking is only available through the GNOME extension or XWayland/X11 windows in this session, so auto-hide stays off."
-            .to_string()
-    } else {
-        "Focus tracking is not available in this session, so auto-hide stays off.".to_string()
-    };
-    if config.auto_hide_unmatched && config.profiles.is_empty() {
-        hide_hint.push_str(
-            " With no profiles yet, this stays open so the overlay is never hidden by accident.",
-        );
-    }
-    ui.auto_hide_hint.set_text(&hide_hint);
-    let mut status = match snapshot.active_window.as_ref() {
-        Some(window) => format!("Focused window: {}", window.describe()),
-        None if tracking_ready => "Waiting for a focused window…".to_string(),
-        None => "No focused window reported.".to_string(),
-    };
-    let active_name = snapshot
-        .active_profile
-        .and_then(|index| config.profiles.get(index))
-        .map(|profile| profile.name.as_str());
-    if let Some(name) = active_name {
-        let self_focused = snapshot
-            .active_window
-            .as_ref()
-            .is_some_and(|window| window.is_self_window());
-        if self_focused {
-            status.push_str(&format!(" Editing profile: {name}."));
-        } else {
-            status.push_str(&format!(" Active profile: {name}."));
-        }
-    } else if config.auto_switch_profiles && !config.profiles.is_empty() {
-        status.push_str(" No profile matches the focused window.");
-    }
-    ui.profile_status.set_text(&status);
-    rebuild_profile_rows(controller, ui);
-
-    // GNOME extension
-    ui.gnome_card
-        .set_visible(snapshot.gnome_session && snapshot.wayland_session);
-    if snapshot.gnome_session && snapshot.wayland_session {
-        let (text, button) = if snapshot.gnome_extension {
-            (
-                "The extension is connected. The overlay is drawn by GNOME Shell and focus tracking is active.",
-                "Reinstall GNOME extension",
-            )
-        } else {
-            (
-                "Install the bundled extension to draw above fullscreen Wayland games and enable per-game profiles. GNOME rescans extensions at login.",
-                "Install GNOME extension",
-            )
-        };
-        ui.gnome_hint.set_text(text);
-        ui.gnome_install.set_label(button);
-    }
 
     // Position
     for (mode, button) in ui.mode_buttons.borrow().iter() {
@@ -1969,10 +1588,6 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
             button.set_sensitive(snapshot.follow_available);
             button.set_tooltip_text(Some(if snapshot.follow_available {
                 "Move the crosshair with the pointer"
-            } else if snapshot.backend == Some(Backend::Gnome) {
-                "Restart your session to load the updated GNOME extension, then Follow will work."
-            } else if snapshot.wayland_session {
-                "Follow cursor needs the GNOME extension on Wayland. Install it under GNOME Wayland."
             } else {
                 "Follow cursor needs the X11 overlay backend"
             }));
@@ -2000,17 +1615,7 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
         }
     };
     if !snapshot.follow_available {
-        if snapshot.backend == Some(Backend::Gnome) {
-            hint.push_str(
-                " Restart your session to load the updated GNOME extension, then Follow will work.",
-            );
-        } else if snapshot.wayland_session {
-            hint.push_str(
-                " Follow cursor is unavailable until the GNOME extension is installed and connected.",
-            );
-        } else {
-            hint.push_str(" Follow cursor needs the X11 overlay backend.");
-        }
+        hint.push_str(" Follow cursor needs the X11 overlay backend.");
     }
     ui.position_hint.set_text(&hint);
 
@@ -2073,10 +1678,6 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
         Some(Backend::Wayland) => (
             format!("Overlay backend: {}", Backend::Wayland.label()),
             "Layer-shell overlay surfaces with an empty input region. Follow-cursor is unavailable.".to_string(),
-        ),
-        Some(Backend::Gnome) => (
-            format!("Overlay backend: {}", Backend::Gnome.label()),
-            "The bundled Shell extension draws the crosshair in GNOME's top chrome, above fullscreen Wayland windows.".to_string(),
         ),
         None => (
             "Overlay backend: unavailable".to_string(),

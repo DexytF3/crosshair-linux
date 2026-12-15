@@ -36,15 +36,10 @@ general options.
 - Built-in designer to create, name, and save custom crosshairs
 - Parametric shape controls: center gap, arm length, thickness, and center dot
 - Size, color hue, rotation, outline, and opacity controls with a one-click **Reset**
-- Per-game profiles matched by window class, title, or process name
-- Auto-switch profiles when a game is focused, and auto-hide outside profiles or
-  when the focused window is not fullscreen
-- Center, custom offset, and follow-cursor positioning (follow on X11 and the
-  GNOME extension)
+- Center, custom offset, and follow-cursor positioning (follow on X11)
 - Multi-monitor support, including "show on all displays"
 - Floating FPS counter with four corner presets and adjustable opacity
 - X11/XWayland and wlr-layer-shell Wayland overlay backends
-- Native GNOME Wayland overlay through a bundled GNOME Shell extension
 - System tray icon and a rebindable global show/hide hotkey
 - Cream, light, dark, and AMOLED palettes (cream is the default)
 - Settings persist automatically; the overlay renders only when something changes
@@ -66,10 +61,8 @@ anti-cheat-protected games at your own risk.
   build from source
 - For the native Wayland overlay: a compositor that supports `wlr-layer-shell`
   (Sway, Hyprland, KWin, and other compositors that implement it).
-- On GNOME Wayland: GNOME Shell 45–51 and the bundled extension. Install it from
-  **Settings → GNOME Wayland** or with `crosshair-linux --install-gnome-extension`,
-  then log out and back in so GNOME scans it. Without the extension, GNOME uses
-  XWayland instead.
+- GNOME Wayland does not implement `wlr-layer-shell`; there the app runs through
+  XWayland.
 
 Some games block overlays. Prefer borderless windowed mode if the overlay does
 not appear.
@@ -142,7 +135,6 @@ The same actions are available from the command line:
 | `crosshair-linux --show` | Force the crosshair to be visible |
 | `crosshair-linux --hide` | Force the crosshair to be hidden |
 | `crosshair-linux --quit` | Exit the running instance |
-| `crosshair-linux --install-gnome-extension` | Install the bundled GNOME Shell extension |
 | `crosshair-linux --version` | Print the version |
 | `crosshair-linux --help` | Show all options |
 
@@ -167,30 +159,6 @@ Use the **Import…** button in the Crosshair card to copy an SVG or PNG into yo
 collection, open the designer to build one from scratch, or tune the **Custom
 shape** sliders for a generated four-arm crosshair. Everything is saved
 automatically.
-
-### Per-game profiles and auto-hide
-
-Open **Games** in Settings, focus the game, and choose **Save current style as
-profile**. A profile stores the current crosshair, position, and display choice,
-and matches the focused window by any combination of:
-
-- **Window class** — for example `cs2` or `steam_app_730`
-- **Title** — a case-insensitive fragment of the window title
-- **Process** — the executable name from `/proc/<pid>/comm`
-
-Empty matchers are ignored. With **Switch profiles automatically** enabled, the
-overlay switches to the matching profile while that window is focused. **Hide
-outside profiles** keeps the crosshair hidden when no profile matches, and
-**Hide when not fullscreen** hides it for desktop windows and menus. The
-settings window itself is always exempt so you can tune the crosshair while the
-overlay is visible. With **Switch profiles automatically** on, choose **Load** on
-a profile to edit it; while it is loaded, style and position edits are mirrored
-into that profile. The **Hide outside profiles** switch does nothing until at
-least one profile exists, so the overlay is never hidden by an empty list.
-
-Focus tracking uses `_NET_ACTIVE_WINDOW` on X11 and XWayland, and the GNOME
-extension on GNOME Wayland. Other Wayland sessions can only see XWayland windows,
-so auto-hide fails open (stays visible) when no focus information is available.
 
 ## Build from source
 
@@ -231,9 +199,8 @@ cargo build --release
 
 - **Overlay** — a transparent, always-on-top, click-through surface. On
   compositors that support `zwlr_layer_shell_v1` it uses the native Wayland
-  path. On GNOME Wayland the bundled extension draws the rendered crosshair in
-  GNOME Shell's top chrome, above fullscreen windows. Elsewhere it creates an
-  override-redirect ARGB window through X11/XWayland.
+  path. Elsewhere it creates an override-redirect ARGB window through
+  X11/XWayland.
 - **Rendering** — crosshairs are rasterized with `tiny-skia` + `resvg` into a
   shared-memory buffer. Nothing redraws until the style, position, or display
   layout changes.
@@ -252,21 +219,7 @@ You can force a backend when needed:
 ```sh
 CROSSHAIR_BACKEND=x11 crosshair-linux
 CROSSHAIR_BACKEND=wayland crosshair-linux
-CROSSHAIR_BACKEND=gnome crosshair-linux
 ```
-
-### GNOME extension
-
-The extension lives in
-`data/gnome-extension/crosshair-linux@dexytf3.github.io`. It exports a small
-session-bus service; the app renders the crosshair to a PNG and the extension
-shows it as a non-reactive actor in GNOME Shell's top chrome. The same service
-reports the focused window for profiles and auto-hide, and powers Follow cursor
-by tracking the Shell pointer. There is no extra daemon and the overlay still
-only repaints when a setting changes.
-
-To remove it, disable **Crosshair Linux Overlay** in the Extensions app and delete
-`~/.local/share/gnome-shell/extensions/crosshair-linux@dexytf3.github.io`.
 
 ## Contributors
 

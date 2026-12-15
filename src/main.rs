@@ -80,22 +80,10 @@ fn main() -> glib::ExitCode {
                          \x20 --show       Force the crosshair to be visible\n\
                          \x20 --hide       Force the crosshair to be hidden\n\
                          \x20 --quit       Exit the running instance\n\
-                         \x20 --install-gnome-extension\n\
-                         \x20              Install the bundled GNOME Shell extension\n\
                          \x20 --version    Print the version\n\
                          \x20 --help       Show this help",
                         crosshair_linux::model::APP_VERSION
                     );
-                    if !remote {
-                        app.quit();
-                    }
-                    glib::ExitCode::new(0)
-                }
-                "--install-gnome-extension" => {
-                    match crosshair_linux::gnome::install_extension() {
-                        Ok(message) => println!("{message}"),
-                        Err(err) => eprintln!("crosshair-linux: {err}"),
-                    }
                     if !remote {
                         app.quit();
                     }

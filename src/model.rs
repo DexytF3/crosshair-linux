@@ -245,108 +245,6 @@ impl FpsMonitor {
     }
 }
 
-/// Information about the currently focused toplevel window, used to match
-/// per-game profiles and to drive auto-hide.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ActiveWindow {
-    /// Window class (X11 `WM_CLASS`, or the application id on Wayland).
-    pub class: String,
-    pub title: String,
-    pub fullscreen: bool,
-    /// Executable name from `/proc/<pid>/comm` when the source can report it.
-    pub process: String,
-}
-
-impl ActiveWindow {
-    /// True when the focused window is Crosshair Linux itself. Auto-hide and
-    /// automatic profile switching ignore it so the overlay stays visible while
-    /// the user is configuring it.
-    pub fn is_self_window(&self) -> bool {
-        let class = self.class.to_lowercase();
-        let title = self.title.to_lowercase();
-        class.contains("crosshair-linux")
-            || class.contains("crosshair_linux")
-            || title.contains("crosshair linux")
-    }
-
-    pub fn describe(&self) -> String {
-        let class = self.class.trim();
-        let title = self.title.trim();
-        match (class.is_empty(), title.is_empty()) {
-            (false, false) => format!("{class} — {title}"),
-            (false, true) => class.to_string(),
-            (true, false) => title.to_string(),
-            (true, true) => "No focused window reported".to_string(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct Profile {
-    pub name: String,
-    /// Case-insensitive substring matched against the window class.
-    pub class: String,
-    /// Case-insensitive substring matched against the window title.
-    pub title: String,
-    /// Case-insensitive substring matched against the process name.
-    pub process: String,
-    pub style: Style,
-    pub position: Position,
-}
-
-impl Default for Profile {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            class: String::new(),
-            title: String::new(),
-            process: String::new(),
-            style: Style::default(),
-            position: Position::default(),
-        }
-    }
-}
-
-impl Profile {
-    pub fn matches(&self, class: &str, title: &str, process: &str) -> bool {
-        let class_rule = self.class.trim();
-        let title_rule = self.title.trim();
-        let process_rule = self.process.trim();
-        if class_rule.is_empty() && title_rule.is_empty() && process_rule.is_empty() {
-            return false;
-        }
-        let class_ok = class_rule.is_empty()
-            || class.to_lowercase().contains(&class_rule.to_lowercase());
-        let title_ok = title_rule.is_empty()
-            || title.to_lowercase().contains(&title_rule.to_lowercase());
-        let process_ok = process_rule.is_empty()
-            || process.to_lowercase().contains(&process_rule.to_lowercase());
-        class_ok && title_ok && process_ok
-    }
-
-    pub fn matcher_label(&self) -> String {
-        let mut parts = Vec::new();
-        let class = self.class.trim();
-        let title = self.title.trim();
-        let process = self.process.trim();
-        if !class.is_empty() {
-            parts.push(format!("class contains \"{class}\""));
-        }
-        if !title.is_empty() {
-            parts.push(format!("title contains \"{title}\""));
-        }
-        if !process.is_empty() {
-            parts.push(format!("process contains \"{process}\""));
-        }
-        if parts.is_empty() {
-            "No window matcher".to_string()
-        } else {
-            parts.join(" · ")
-        }
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Config {
@@ -359,12 +257,6 @@ pub struct Config {
     pub toggle_hotkey: String,
     pub custom_dir: Option<String>,
     pub fps: FpsMonitor,
-    pub profiles: Vec<Profile>,
-    pub auto_switch_profiles: bool,
-    /// Hide the overlay unless the focused window matches a profile.
-    pub auto_hide_unmatched: bool,
-    /// Hide the overlay unless the focused window is fullscreen.
-    pub auto_hide_not_fullscreen: bool,
 }
 
 impl Default for Config {
@@ -379,10 +271,6 @@ impl Default for Config {
             toggle_hotkey: DEFAULT_TOGGLE_HOTKEY.to_string(),
             custom_dir: None,
             fps: FpsMonitor::default(),
-            profiles: Vec::new(),
-            auto_switch_profiles: false,
-            auto_hide_unmatched: false,
-            auto_hide_not_fullscreen: false,
         }
     }
 }
@@ -612,55 +500,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn profile_matching_is_case_insensitive_substring() {
-        let mut profile = Profile {
-            name: "CS2".to_string(),
-            class: "cs2".to_string(),
-            title: "Counter-Strike".to_string(),
-            process: "cs2".to_string(),
-            ..Profile::default()
-        };
-        assert!(profile.matches(
-            "steam_app_730_cs2",
-            "Counter-Strike 2",
-            "cs2"
-        ));
-        assert!(!profile.matches("firefox", "Counter-Strike wiki", "cs2"));
-
-        profile.title.clear();
-        profile.process.clear();
-        assert!(profile.matches("CS2", "", ""));
-    }
-
-    #[test]
-    fn empty_matchers_never_match() {
-        let profile = Profile::default();
-        assert!(!profile.matches("cs2", "Counter-Strike", "cs2"));
-    }
-
-    #[test]
-    fn process_name_matching() {
-        let profile = Profile {
-            process: "wine".to_string(),
-            ..Profile::default()
-        };
-        assert!(profile.matches("", "", "wine64-preloader"));
-        assert!(!profile.matches("game", "", "native-game"));
-    }
-
-    #[test]
-    fn detects_own_settings_window() {
-        let own = ActiveWindow {
-            class: "crosshair-linux".to_string(),
-            title: "Crosshair Linux".to_string(),
-            ..ActiveWindow::default()
-        };
-        assert!(own.is_self_window());
-        let game = ActiveWindow {
-            class: "cs2".to_string(),
-            title: "Counter-Strike 2".to_string(),
-            ..ActiveWindow::default()
-        };
-        assert!(!game.is_self_window());
+    fn defaults_are_sane() {
+        let cfg = Config::default();
+        assert_eq!(cfg.style.size, 48);
+        assert_eq!(cfg.style.crosshair, DEFAULT_CROSSHAIR);
+        assert_eq!(cfg.toggle_hotkey, DEFAULT_TOGGLE_HOTKEY);
     }
 }

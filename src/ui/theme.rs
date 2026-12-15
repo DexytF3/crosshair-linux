@@ -352,31 +352,6 @@ headerbar .master-toggle image {{
     -gtk-icon-size: 20px;
 }}
 
-.tutorial-card {{
-    background-color: {card_alt};
-    border-color: {border};
-}}
-
-.step-badge {{
-    min-width: 20px;
-    min-height: 20px;
-    border-radius: 999px;
-    background-color: {accent_soft};
-    color: {accent};
-    font-size: 11px;
-    font-weight: 700;
-    padding: 0;
-}}
-
-.tutorial-text {{
-    font-size: 11px;
-    color: {text};
-}}
-
-.tutorial-card .hint {{
-    margin-top: 2px;
-}}
-
 .chevron {{
     color: {muted};
     font-size: 18px;
