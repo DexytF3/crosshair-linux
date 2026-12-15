@@ -1797,7 +1797,19 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
     ui.auto_hide_switch.set_sensitive(tracking_ready);
     ui.fullscreen_hide_switch.set_sensitive(tracking_ready);
     let mut hide_hint = if let Some(source) = tracking {
-        format!("Focus tracking via {source}; the overlay still follows the master toggle.")
+        if snapshot.wayland_session
+            && source.starts_with("X11")
+            && snapshot.gnome_session
+            && !snapshot.gnome_extension
+        {
+            "Focus tracking sees XWayland windows only. Install the bundled GNOME extension below for native Wayland games."
+                .to_string()
+        } else if snapshot.wayland_session && source.starts_with("X11") {
+            "Focus tracking sees XWayland windows only in this session, so native Wayland games need manual control."
+                .to_string()
+        } else {
+            format!("Focus tracking via {source}; the overlay still follows the master toggle.")
+        }
     } else if snapshot.gnome_session && !snapshot.gnome_extension {
         "Focus tracking needs the bundled GNOME extension. Install it below, then restart the app."
             .to_string()
