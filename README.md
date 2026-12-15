@@ -9,10 +9,13 @@
 </p>
 
 <p align="center">
+  <a href="https://dexytf3.github.io/crosshair-linux/"><strong>Website</strong></a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8a7fd6" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/platform-Linux-8a7fd6" alt="Platform: Linux">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20GTK4-8a7fd6" alt="Built with Rust and GTK4">
-  <a href="https://dexytf3.github.io/crosshair-linux/"><img src="https://img.shields.io/badge/website-live-8a7fd6" alt="Website"></a>
 </p>
 
 ![Crosshair Linux settings window](assets/screenshot.png)
@@ -20,8 +23,6 @@
 Crosshair Linux draws a small, click-through crosshair on top of your games and
 desktop. It stays out of the way: no Electron, no Chromium — just a native GTK4
 app and a lightweight overlay backend.
-
-There is a [website with a live preview and the full crosshair library](https://dexytf3.github.io/crosshair-linux/).
 
 This project is a fork of [**Dilates Crosshair**](https://github.com/dilates/crosshair).
 The original app is Electron-based; this fork is vibe-coded in Rust with GTK4 for
