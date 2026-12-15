@@ -183,6 +183,7 @@ class CrosshairService {
                 reactive: false,
                 can_focus: false,
             });
+            icon.set_size(size, size);
             icon.set_position(Math.round(x), Math.round(y));
             Main.layoutManager.addTopChrome(icon);
             this._icons.push(icon);
