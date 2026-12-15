@@ -1831,8 +1831,9 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
     rebuild_profile_rows(controller, ui);
 
     // GNOME extension
-    ui.gnome_card.set_visible(snapshot.gnome_session);
-    if snapshot.gnome_session {
+    ui.gnome_card
+        .set_visible(snapshot.gnome_session && snapshot.wayland_session);
+    if snapshot.gnome_session && snapshot.wayland_session {
         let (text, button) = if snapshot.gnome_extension {
             (
                 "The extension is connected. The overlay is drawn by GNOME Shell and focus tracking is active.",
