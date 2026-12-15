@@ -6,6 +6,7 @@
 //! events instead of polling.
 
 pub mod fps;
+pub mod gnome;
 pub mod wayland;
 pub mod x11;
 
@@ -17,6 +18,7 @@ use std::fmt;
 pub enum Backend {
     X11,
     Wayland,
+    Gnome,
 }
 
 impl Backend {
@@ -24,6 +26,7 @@ impl Backend {
         match self {
             Self::X11 => "X11 / XWayland",
             Self::Wayland => "Wayland (wlr-layer-shell)",
+            Self::Gnome => "GNOME Shell extension",
         }
     }
 
@@ -62,18 +65,42 @@ pub enum OverlayCommand {
 }
 
 #[derive(Clone)]
+enum HandleInner {
+    Channel(Sender<OverlayCommand>),
+    Gnome(gnome::GnomeOverlay),
+}
+
+#[derive(Clone)]
 pub struct OverlayHandle {
     pub backend: Backend,
-    tx: Sender<OverlayCommand>,
+    inner: HandleInner,
 }
 
 impl OverlayHandle {
     pub fn update(&self, spec: OverlaySpec, visible: bool) {
-        let _ = self.tx.send(OverlayCommand::Update { spec, visible });
+        match &self.inner {
+            HandleInner::Channel(tx) => {
+                let _ = tx.send(OverlayCommand::Update { spec, visible });
+            }
+            HandleInner::Gnome(overlay) => {
+                if let Err(err) = overlay.update(&spec, visible) {
+                    eprintln!("crosshair-linux: GNOME overlay update failed: {err}");
+                }
+            }
+        }
     }
 
     pub fn shutdown(&self) {
-        let _ = self.tx.send(OverlayCommand::Shutdown);
+        match &self.inner {
+            HandleInner::Channel(tx) => {
+                let _ = tx.send(OverlayCommand::Shutdown);
+            }
+            HandleInner::Gnome(overlay) => {
+                if let Err(err) = overlay.clear() {
+                    eprintln!("crosshair-linux: GNOME overlay clear failed: {err}");
+                }
+            }
+        }
     }
 }
 
@@ -93,9 +120,18 @@ pub fn detect_backend() -> Option<Backend> {
         Some("wayland") | Some("wlr") => {
             return wayland::available().then_some(Backend::Wayland);
         }
+        Some("gnome") => {
+            return gnome::available().then_some(Backend::Gnome);
+        }
         _ => {}
     }
 
+    if std::env::var_os("WAYLAND_DISPLAY").is_some()
+        && crate::gnome::is_gnome_session()
+        && gnome::available()
+    {
+        return Some(Backend::Gnome);
+    }
     if std::env::var_os("WAYLAND_DISPLAY").is_some() && wayland::available() {
         return Some(Backend::Wayland);
     }
@@ -109,6 +145,7 @@ pub fn list_displays(backend: Backend) -> Result<Vec<DisplayInfo>, String> {
     match backend {
         Backend::X11 => x11::list_displays(),
         Backend::Wayland => wayland::list_displays(),
+        Backend::Gnome => gnome::list_displays(),
     }
 }
 
@@ -118,14 +155,26 @@ pub fn spawn(
     spec: OverlaySpec,
     visible: bool,
 ) -> Result<OverlayHandle, String> {
+    if backend == Backend::Gnome {
+        let overlay = gnome::GnomeOverlay::connect()?;
+        if let Err(err) = overlay.update(&spec, visible) {
+            eprintln!("crosshair-linux: GNOME overlay update failed: {err}");
+        }
+        return Ok(OverlayHandle {
+            backend,
+            inner: HandleInner::Gnome(overlay),
+        });
+    }
+
     let (tx, rx) = channel::<OverlayCommand>();
     let handle = OverlayHandle {
         backend,
-        tx: tx.clone(),
+        inner: HandleInner::Channel(tx.clone()),
     };
     let thread_name = match backend {
         Backend::X11 => "crosshair-overlay-x11",
         Backend::Wayland => "crosshair-overlay-wayland",
+        Backend::Gnome => unreachable!("GNOME overlay does not use a thread"),
     };
     std::thread::Builder::new()
         .name(thread_name.to_string())
@@ -133,6 +182,7 @@ pub fn spawn(
             let result = match backend {
                 Backend::X11 => x11::run(rx, spec, visible),
                 Backend::Wayland => wayland::run(rx, spec, visible),
+                Backend::Gnome => Ok(()),
             };
             if let Err(err) = result {
                 eprintln!("crosshair-linux: overlay backend failed: {err}");

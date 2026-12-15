@@ -7,7 +7,9 @@
 
 use crate::app::Controller;
 use crate::assets;
-use crate::model::{DisplayInfo, FpsCorner, PositionMode, Theme, APP_NAME, APP_VERSION};
+use crate::model::{
+    DisplayInfo, FpsCorner, PositionMode, Theme, APP_NAME, APP_VERSION, PARAMETRIC_CROSSHAIR,
+};
 use crate::overlay::Backend;
 use crate::ui::designer;
 use crate::ui::gallery::{self, ThumbCache};
@@ -36,6 +38,19 @@ pub struct Ui {
     pub rotation_value: gtk4::Label,
     pub opacity_scale: gtk4::Scale,
     pub opacity_value: gtk4::Label,
+    pub outline_switch: gtk4::Switch,
+    pub outline_width_scale: gtk4::Scale,
+    pub outline_width_value: gtk4::Label,
+    pub gap_scale: gtk4::Scale,
+    pub gap_value: gtk4::Label,
+    pub arm_scale: gtk4::Scale,
+    pub arm_value: gtk4::Label,
+    pub thickness_scale: gtk4::Scale,
+    pub thickness_value: gtk4::Label,
+    pub dot_scale: gtk4::Scale,
+    pub dot_value: gtk4::Label,
+    pub shape_use: gtk4::Button,
+    pub shape_hint: gtk4::Label,
     pub reset_style: gtk4::Button,
 
     pub builtin_button: gtk4::ToggleButton,
@@ -53,6 +68,21 @@ pub struct Ui {
     pub display_ids: RefCell<Vec<String>>,
     pub display_note: gtk4::Label,
     pub all_displays_switch: gtk4::Switch,
+
+    pub auto_switch_switch: gtk4::Switch,
+    pub auto_hide_switch: gtk4::Switch,
+    pub fullscreen_hide_switch: gtk4::Switch,
+    pub profile_name: gtk4::Entry,
+    pub profile_class: gtk4::Entry,
+    pub profile_title: gtk4::Entry,
+    pub profile_process: gtk4::Entry,
+    pub profile_add: gtk4::Button,
+    pub profile_status: gtk4::Label,
+    pub profiles_box: gtk4::Box,
+    pub auto_hide_hint: gtk4::Label,
+    pub gnome_card: gtk4::Box,
+    pub gnome_hint: gtk4::Label,
+    pub gnome_install: gtk4::Button,
 
     pub mode_buttons: RefCell<Vec<(PositionMode, gtk4::ToggleButton)>>,
     pub offset_x: gtk4::SpinButton,
@@ -446,13 +476,80 @@ pub fn build(
     reset_style.add_css_class("ghost-button");
     reset_style.set_halign(gtk4::Align::Start);
     reset_style.set_tooltip_text(Some(
-        "Restore the default size, hue, rotation, and opacity",
+        "Restore the default size, color, rotation, opacity, shape, and outline",
     ));
     style_card.append(&reset_style);
     content.append(&style_card);
 
+    let effects_card = row_card();
+    effects_card.append(&heading(
+        "Effects",
+        Some("Keep the crosshair readable on bright and dark scenes."),
+    ));
+    let outline_switch = gtk4::Switch::new();
+    effects_card.append(&switch_row(
+        "image-x-generic-symbolic",
+        "Outline",
+        "Draw a contrasting rim around the crosshair.",
+        &outline_switch,
+    ));
+    let outline_width_scale = make_scale(1.0, 5.0, 1.0);
+    let outline_width_value = value_label();
+    effects_card.append(&slider_row(
+        "Outline width",
+        &outline_width_scale,
+        &outline_width_value,
+    ));
+    content.append(&effects_card);
+
+    let shape_card = row_card();
+    shape_card.append(&heading(
+        "Custom shape",
+        Some("A four-arm crosshair you can tune. Moving a slider switches to it."),
+    ));
+    let shape_grid = gtk4::Grid::new();
+    shape_grid.set_column_spacing(12);
+    shape_grid.set_row_spacing(0);
+    shape_grid.set_hexpand(true);
+    let gap_scale = make_scale(0.0, 14.0, 0.5);
+    let gap_value = value_label();
+    let arm_scale = make_scale(1.0, 16.0, 0.5);
+    let arm_value = value_label();
+    let thickness_scale = make_scale(0.5, 8.0, 0.25);
+    let thickness_value = value_label();
+    let dot_scale = make_scale(0.0, 8.0, 0.25);
+    let dot_value = value_label();
+    shape_grid.attach(&slider_row("Center gap", &gap_scale, &gap_value), 0, 0, 2, 1);
+    shape_grid.attach(&slider_row("Arm length", &arm_scale, &arm_value), 0, 1, 2, 1);
+    shape_grid.attach(
+        &slider_row("Thickness", &thickness_scale, &thickness_value),
+        0,
+        2,
+        2,
+        1,
+    );
+    shape_grid.attach(
+        &slider_row("Center dot", &dot_scale, &dot_value),
+        0,
+        3,
+        2,
+        1,
+    );
+    shape_card.append(&shape_grid);
+    let shape_use = gtk4::Button::with_label("Use custom shape");
+    shape_use.add_css_class("ghost-button");
+    shape_use.set_halign(gtk4::Align::Start);
+    shape_use.set_tooltip_text(Some("Switch the overlay to this parametric crosshair"));
+    shape_card.append(&shape_use);
+    let shape_hint = gtk4::Label::new(None);
+    shape_hint.set_xalign(0.0);
+    shape_hint.set_wrap(true);
+    shape_hint.add_css_class("hint");
+    shape_card.append(&shape_hint);
+    content.append(&shape_card);
+
     let crosshair_card = row_card();
-    crosshair_card.append(&heading("Shape", Some("Pick a built-in design or one of your imports.")));
+    crosshair_card.append(&heading("Library", Some("Pick a built-in design or one of your imports.")));
     let builtin_tab = gtk4::ToggleButton::with_label("Built-in");
     let custom_tab = gtk4::ToggleButton::with_label("Custom");
     custom_tab.set_group(Some(&builtin_tab));
@@ -558,6 +655,94 @@ pub fn build(
     content.append(&display_card);
 
     // ------------------------------------------------------------------
+    // Games: per-game profiles and auto-hide
+    // ------------------------------------------------------------------
+    content.append(&section_label("Games"));
+    let auto_switch_switch = gtk4::Switch::new();
+    let auto_hide_switch = gtk4::Switch::new();
+    let fullscreen_hide_switch = gtk4::Switch::new();
+    let profiles_card = row_card();
+    profiles_card.append(&heading(
+        "Per-game profiles",
+        Some("Save the current style and position, then match it by window class, title, or process."),
+    ));
+    profiles_card.append(&switch_row(
+        "view-grid-symbolic",
+        "Switch profiles automatically",
+        "Use the matching profile whenever its game window is focused.",
+        &auto_switch_switch,
+    ));
+
+    let profile_grid = gtk4::Grid::new();
+    profile_grid.set_column_spacing(12);
+    profile_grid.set_row_spacing(8);
+    profile_grid.set_hexpand(true);
+    let profile_name = gtk4::Entry::new();
+    profile_name.set_placeholder_text(Some("Profile name"));
+    profile_name.set_hexpand(true);
+    let profile_class = gtk4::Entry::new();
+    profile_class.set_placeholder_text(Some("Window class, e.g. cs2"));
+    profile_class.set_hexpand(true);
+    profile_class.add_css_class("mono");
+    let profile_title = gtk4::Entry::new();
+    profile_title.set_placeholder_text(Some("Title contains (optional)"));
+    profile_title.set_hexpand(true);
+    let profile_process = gtk4::Entry::new();
+    profile_process.set_placeholder_text(Some("Process name (optional)"));
+    profile_process.set_hexpand(true);
+    profile_process.add_css_class("mono");
+    profile_grid.attach(&field_label("Name"), 0, 0, 1, 1);
+    profile_grid.attach(&profile_name, 1, 0, 1, 1);
+    profile_grid.attach(&field_label("Window class"), 0, 1, 1, 1);
+    profile_grid.attach(&profile_class, 1, 1, 1, 1);
+    profile_grid.attach(&field_label("Title"), 0, 2, 1, 1);
+    profile_grid.attach(&profile_title, 1, 2, 1, 1);
+    profile_grid.attach(&field_label("Process"), 0, 3, 1, 1);
+    profile_grid.attach(&profile_process, 1, 3, 1, 1);
+    profiles_card.append(&profile_grid);
+
+    let profile_add = gtk4::Button::with_label("Save current style as profile");
+    profile_add.add_css_class("ghost-button");
+    profile_add.set_halign(gtk4::Align::Start);
+    profile_add.set_tooltip_text(Some(
+        "Store the current crosshair and position. Empty matchers use the focused window.",
+    ));
+    profiles_card.append(&profile_add);
+
+    let profiles_box = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
+    profiles_card.append(&profiles_box);
+    let profile_status = gtk4::Label::new(None);
+    profile_status.set_xalign(0.0);
+    profile_status.set_wrap(true);
+    profile_status.add_css_class("hint");
+    profiles_card.append(&profile_status);
+    content.append(&profiles_card);
+
+    let auto_hide_card = row_card();
+    auto_hide_card.append(&heading(
+        "Auto-hide",
+        Some("Hide the overlay when the focused window is not a game."),
+    ));
+    auto_hide_card.append(&switch_row(
+        "view-conceal-symbolic",
+        "Hide outside profiles",
+        "Show the crosshair only while a window matches one of your profiles.",
+        &auto_hide_switch,
+    ));
+    auto_hide_card.append(&switch_row(
+        "view-fullscreen-symbolic",
+        "Hide when not fullscreen",
+        "Show the crosshair only while the focused window is fullscreen.",
+        &fullscreen_hide_switch,
+    ));
+    let auto_hide_hint = gtk4::Label::new(None);
+    auto_hide_hint.set_xalign(0.0);
+    auto_hide_hint.set_wrap(true);
+    auto_hide_hint.add_css_class("hint");
+    auto_hide_card.append(&auto_hide_hint);
+    content.append(&auto_hide_card);
+
+    // ------------------------------------------------------------------
     // FPS monitor
     // ------------------------------------------------------------------
     content.append(&section_label("FPS Monitor"));
@@ -660,6 +845,23 @@ pub fn build(
     hotkey_status.add_css_class("hint");
     hotkey_card.append(&hotkey_status);
     content.append(&hotkey_card);
+
+    let gnome_card = row_card();
+    gnome_card.append(&heading(
+        "GNOME Wayland",
+        Some("GNOME does not support wlr-layer-shell. The bundled extension draws the overlay in the Shell instead."),
+    ));
+    let gnome_hint = gtk4::Label::new(None);
+    gnome_hint.set_xalign(0.0);
+    gnome_hint.set_wrap(true);
+    gnome_hint.add_css_class("hint");
+    gnome_card.append(&gnome_hint);
+    let gnome_install = gtk4::Button::with_label("Install GNOME extension");
+    gnome_install.add_css_class("ghost-button");
+    gnome_install.set_halign(gtk4::Align::Start);
+    gnome_card.append(&gnome_install);
+    gnome_card.set_visible(false);
+    content.append(&gnome_card);
 
     let backend_card = row_card();
     let backend_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 14);
@@ -813,6 +1015,69 @@ pub fn build(
     {
         let controller = controller.clone();
         reset_style.connect_clicked(move |_| controller.reset_style());
+    }
+    {
+        let controller = controller.clone();
+        let sync = sync.clone();
+        outline_switch.connect_active_notify(move |switch| {
+            if sync.get() {
+                return;
+            }
+            let enabled = switch.is_active();
+            controller.update_style(move |style| style.outline = enabled);
+        });
+    }
+    {
+        let controller = controller.clone();
+        let sync = sync.clone();
+        outline_width_scale.connect_value_changed(move |scale| {
+            if sync.get() {
+                return;
+            }
+            let width = scale.value().round().clamp(1.0, 5.0) as u32;
+            controller.update_style(move |style| style.outline_width = width);
+        });
+    }
+    {
+        let controller = controller.clone();
+        shape_use.connect_clicked(move |_| {
+            controller.set_crosshair(PARAMETRIC_CROSSHAIR);
+        });
+    }
+    for (scale, update) in [
+        (
+            gap_scale.clone(),
+            (|shape: &mut crate::model::CrosshairShape, value: f32| shape.gap = value)
+                as fn(&mut crate::model::CrosshairShape, f32),
+        ),
+        (
+            arm_scale.clone(),
+            (|shape: &mut crate::model::CrosshairShape, value: f32| shape.arm_length = value)
+                as fn(&mut crate::model::CrosshairShape, f32),
+        ),
+        (
+            thickness_scale.clone(),
+            (|shape: &mut crate::model::CrosshairShape, value: f32| shape.thickness = value)
+                as fn(&mut crate::model::CrosshairShape, f32),
+        ),
+        (
+            dot_scale.clone(),
+            (|shape: &mut crate::model::CrosshairShape, value: f32| shape.dot_radius = value)
+                as fn(&mut crate::model::CrosshairShape, f32),
+        ),
+    ] {
+        let controller = controller.clone();
+        let sync = sync.clone();
+        scale.connect_value_changed(move |scale| {
+            if sync.get() {
+                return;
+            }
+            let value = scale.value() as f32;
+            controller.update_style(move |style| {
+                update(&mut style.shape, value);
+                style.crosshair = PARAMETRIC_CROSSHAIR.to_string();
+            });
+        });
     }
 
     {
@@ -969,6 +1234,55 @@ pub fn build(
         let controller = controller.clone();
         quit_button.connect_clicked(move |_| controller.quit());
     }
+    {
+        let controller = controller.clone();
+        let sync = sync.clone();
+        auto_switch_switch.connect_active_notify(move |switch| {
+            if sync.get() {
+                return;
+            }
+            controller.set_auto_switch_profiles(switch.is_active());
+        });
+    }
+    {
+        let controller = controller.clone();
+        let sync = sync.clone();
+        auto_hide_switch.connect_active_notify(move |switch| {
+            if sync.get() {
+                return;
+            }
+            controller.set_auto_hide_unmatched(switch.is_active());
+        });
+    }
+    {
+        let controller = controller.clone();
+        let sync = sync.clone();
+        fullscreen_hide_switch.connect_active_notify(move |switch| {
+            if sync.get() {
+                return;
+            }
+            controller.set_auto_hide_not_fullscreen(switch.is_active());
+        });
+    }
+    {
+        let controller = controller.clone();
+        let name_entry = profile_name.clone();
+        let class_entry = profile_class.clone();
+        let title_entry = profile_title.clone();
+        let process_entry = profile_process.clone();
+        profile_add.connect_clicked(move |_| {
+            controller.add_profile(
+                &name_entry.text(),
+                &class_entry.text(),
+                &title_entry.text(),
+                &process_entry.text(),
+            );
+        });
+    }
+    {
+        let controller = controller.clone();
+        gnome_install.connect_clicked(move |_| controller.install_gnome_extension());
+    }
 
     let customs = gallery::custom_crosshairs(controller.config().custom_dir.as_deref());
     let ui = Rc::new(Ui {
@@ -987,6 +1301,19 @@ pub fn build(
         rotation_value,
         opacity_scale,
         opacity_value,
+        outline_switch,
+        outline_width_scale,
+        outline_width_value,
+        gap_scale,
+        gap_value,
+        arm_scale,
+        arm_value,
+        thickness_scale,
+        thickness_value,
+        dot_scale,
+        dot_value,
+        shape_use,
+        shape_hint,
         reset_style,
         builtin_button: builtin_tab,
         custom_button: custom_tab,
@@ -1002,6 +1329,20 @@ pub fn build(
         display_ids: RefCell::new(Vec::new()),
         display_note,
         all_displays_switch,
+        auto_switch_switch,
+        auto_hide_switch,
+        fullscreen_hide_switch,
+        profile_name,
+        profile_class,
+        profile_title,
+        profile_process,
+        profile_add,
+        profile_status,
+        profiles_box,
+        auto_hide_hint,
+        gnome_card,
+        gnome_hint,
+        gnome_install,
         mode_buttons: RefCell::new(vec![
             (PositionMode::Center, center_button),
             (PositionMode::Pixel, custom_button),
@@ -1253,6 +1594,67 @@ fn update_crosshair_tabs(ui: &Ui) {
     ui.crosshair_actions.set_visible(ui.show_custom.get());
 }
 
+fn rebuild_profile_rows(controller: &Controller, ui: &Rc<Ui>) {
+    while let Some(child) = ui.profiles_box.first_child() {
+        ui.profiles_box.remove(&child);
+    }
+    let config = controller.config();
+    if config.profiles.is_empty() {
+        let empty = gtk4::Label::new(Some(
+            "No profiles yet. Focus a game and save the current style to create one.",
+        ));
+        empty.set_xalign(0.0);
+        empty.set_wrap(true);
+        empty.add_css_class("hint");
+        ui.profiles_box.append(&empty);
+        return;
+    }
+    for (index, profile) in config.profiles.iter().enumerate() {
+        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
+        row.add_css_class("profile-row");
+        let text = gtk4::Box::new(gtk4::Orientation::Vertical, 2);
+        text.set_hexpand(true);
+        let name = gtk4::Label::new(Some(&profile.name));
+        name.set_xalign(0.0);
+        name.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        name.add_css_class("row-title");
+        let matcher = gtk4::Label::new(Some(&profile.matcher_label()));
+        matcher.set_xalign(0.0);
+        matcher.set_wrap(true);
+        matcher.add_css_class("hint");
+        matcher.add_css_class("mono");
+        text.append(&name);
+        text.append(&matcher);
+        row.append(&text);
+
+        let load = gtk4::Button::with_label("Load");
+        load.add_css_class("ghost-button");
+        load.set_tooltip_text(Some("Copy this profile into the editor"));
+        {
+            let controller = controller.clone();
+            load.connect_clicked(move |_| controller.load_profile(index));
+        }
+        let update = gtk4::Button::with_label("Update");
+        update.add_css_class("ghost-button");
+        update.set_tooltip_text(Some("Overwrite this profile with the current style"));
+        {
+            let controller = controller.clone();
+            update.connect_clicked(move |_| controller.update_profile_from_current(index));
+        }
+        let delete = gtk4::Button::from_icon_name("user-trash-symbolic");
+        delete.add_css_class("ghost-button");
+        delete.set_tooltip_text(Some("Delete this profile"));
+        {
+            let controller = controller.clone();
+            delete.connect_clicked(move |_| controller.remove_profile(index));
+        }
+        row.append(&load);
+        row.append(&update);
+        row.append(&delete);
+        ui.profiles_box.append(&row);
+    }
+}
+
 pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
     let snapshot = controller.snapshot();
     let config = &snapshot.config;
@@ -1304,6 +1706,44 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
         config.style.clamped_opacity() * 100.0
     ));
 
+    // Outline effects
+    ui.outline_switch.set_active(config.style.outline);
+    let outline_width = config.style.outline_width.clamp(1, 5);
+    ui.outline_width_scale.set_value(f64::from(outline_width));
+    ui.outline_width_value
+        .set_text(&format!("{outline_width} px"));
+    ui.outline_width_scale.set_sensitive(config.style.outline);
+
+    // Parametric shape
+    let shape = &config.style.shape;
+    ui.gap_scale.set_value(f64::from(shape.gap.clamp(0.0, 14.0)));
+    ui.gap_value
+        .set_text(&format!("{:.1}", shape.gap.clamp(0.0, 14.0)));
+    ui.arm_scale
+        .set_value(f64::from(shape.arm_length.clamp(1.0, 16.0)));
+    ui.arm_value
+        .set_text(&format!("{:.1}", shape.arm_length.clamp(1.0, 16.0)));
+    ui.thickness_scale
+        .set_value(f64::from(shape.thickness.clamp(0.5, 8.0)));
+    ui.thickness_value
+        .set_text(&format!("{:.2}", shape.thickness.clamp(0.5, 8.0)));
+    ui.dot_scale
+        .set_value(f64::from(shape.dot_radius.clamp(0.0, 8.0)));
+    ui.dot_value
+        .set_text(&format!("{:.2}", shape.dot_radius.clamp(0.0, 8.0)));
+    let parametric = config.style.is_parametric();
+    ui.shape_use.set_label(if parametric {
+        "Custom shape in use"
+    } else {
+        "Use custom shape"
+    });
+    ui.shape_use.set_sensitive(!parametric);
+    ui.shape_hint.set_text(if parametric {
+        "Showing the custom shape. Sliders update it live."
+    } else {
+        "Moving a slider switches to the custom shape."
+    });
+
     // Crosshair
     update_crosshair_tabs(ui);
     if ui.tiles_dirty.get() || ui.tiles_theme.get() != Some(config.theme) {
@@ -1334,6 +1774,8 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
     }
     let display_note = if snapshot.displays.is_empty() {
         "No displays reported. The overlay backend may not be available.".to_string()
+    } else if snapshot.backend == Some(Backend::Gnome) {
+        "GNOME Shell extension; one click-through Shell actor per selected monitor.".to_string()
     } else if snapshot.backend == Some(Backend::Wayland) {
         "Native Wayland output via wlr-layer-shell; one surface per selected display.".to_string()
     } else if snapshot.wayland_session {
@@ -1343,6 +1785,68 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
             .to_string()
     };
     ui.display_note.set_text(&display_note);
+
+    // Per-game profiles and auto-hide
+    ui.auto_switch_switch.set_active(config.auto_switch_profiles);
+    ui.auto_hide_switch.set_active(config.auto_hide_unmatched);
+    ui.fullscreen_hide_switch
+        .set_active(config.auto_hide_not_fullscreen);
+    let tracking = snapshot.tracker_source;
+    let tracking_ready = tracking.is_some();
+    ui.auto_switch_switch.set_sensitive(tracking_ready);
+    ui.auto_hide_switch.set_sensitive(tracking_ready);
+    ui.fullscreen_hide_switch.set_sensitive(tracking_ready);
+    let mut hide_hint = if let Some(source) = tracking {
+        format!("Focus tracking via {source}; the overlay still follows the master toggle.")
+    } else if snapshot.gnome_session && !snapshot.gnome_extension {
+        "Focus tracking needs the bundled GNOME extension. Install it below, then restart the app."
+            .to_string()
+    } else if snapshot.wayland_session {
+        "Focus tracking is only available through the GNOME extension or XWayland/X11 windows in this session, so auto-hide stays off."
+            .to_string()
+    } else {
+        "Focus tracking is not available in this session, so auto-hide stays off.".to_string()
+    };
+    if config.auto_hide_unmatched && config.profiles.is_empty() {
+        hide_hint.push_str(
+            " With no profiles yet, this stays open so the overlay is never hidden by accident.",
+        );
+    }
+    ui.auto_hide_hint.set_text(&hide_hint);
+    let mut status = match snapshot.active_window.as_ref() {
+        Some(window) => format!("Focused window: {}", window.describe()),
+        None if tracking_ready => "Waiting for a focused window…".to_string(),
+        None => "No focused window reported.".to_string(),
+    };
+    let active_name = snapshot
+        .active_profile
+        .and_then(|index| config.profiles.get(index))
+        .map(|profile| profile.name.as_str());
+    if let Some(name) = active_name {
+        status.push_str(&format!(" Active profile: {name}."));
+    } else if config.auto_switch_profiles && !config.profiles.is_empty() {
+        status.push_str(" No profile matches the focused window.");
+    }
+    ui.profile_status.set_text(&status);
+    rebuild_profile_rows(controller, ui);
+
+    // GNOME extension
+    ui.gnome_card.set_visible(snapshot.gnome_session);
+    if snapshot.gnome_session {
+        let (text, button) = if snapshot.gnome_extension {
+            (
+                "The extension is connected. The overlay is drawn by GNOME Shell and focus tracking is active.",
+                "Reinstall GNOME extension",
+            )
+        } else {
+            (
+                "Install the bundled extension to draw above fullscreen Wayland games and enable per-game profiles. GNOME rescans extensions at login.",
+                "Install GNOME extension",
+            )
+        };
+        ui.gnome_hint.set_text(text);
+        ui.gnome_install.set_label(button);
+    }
 
     // Position
     for (mode, button) in ui.mode_buttons.borrow().iter() {
@@ -1447,6 +1951,10 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
         Some(Backend::Wayland) => (
             format!("Overlay backend: {}", Backend::Wayland.label()),
             "Layer-shell overlay surfaces with an empty input region. Follow-cursor is unavailable.".to_string(),
+        ),
+        Some(Backend::Gnome) => (
+            format!("Overlay backend: {}", Backend::Gnome.label()),
+            "The bundled Shell extension draws the crosshair in GNOME's top chrome, above fullscreen Wayland windows.".to_string(),
         ),
         None => (
             "Overlay backend: unavailable".to_string(),

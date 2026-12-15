@@ -3,9 +3,12 @@
 
 use crate::action::AppAction;
 use crate::hotkeys::{self, HotkeyBackend, HotkeyService};
-use crate::model::{Config, DisplayInfo, FpsCorner, Position, PositionMode, Style, Theme};
+use crate::model::{
+    ActiveWindow, Config, DisplayInfo, FpsCorner, Position, PositionMode, Profile, Style, Theme,
+};
 use crate::overlay::fps::{self, FpsHandle, FpsSpec};
 use crate::overlay::{self, Backend, OverlayHandle, OverlaySpec};
+use crate::tracker::{self, TrackerHandle};
 use crate::tray::{self, TrayHandle};
 use crate::ui::{self, window::Ui};
 use gtk4::prelude::*;
@@ -24,6 +27,11 @@ pub struct UiSnapshot {
     pub follow_available: bool,
     pub hotkey_backend: Option<HotkeyBackend>,
     pub hotkey_error: Option<String>,
+    pub active_window: Option<ActiveWindow>,
+    pub active_profile: Option<usize>,
+    pub tracker_source: Option<&'static str>,
+    pub gnome_session: bool,
+    pub gnome_extension: bool,
 }
 
 struct ControllerInner {
@@ -38,6 +46,13 @@ struct ControllerInner {
     hotkey_backend: Cell<Option<HotkeyBackend>>,
     hotkey_error: RefCell<Option<String>>,
     tray: RefCell<Option<TrayHandle>>,
+    tracker: RefCell<Option<TrackerHandle>>,
+    tracker_started: Cell<bool>,
+    tracker_source: Cell<Option<&'static str>>,
+    active_window: RefCell<Option<ActiveWindow>>,
+    active_profile: RefCell<Option<usize>>,
+    gnome_session: bool,
+    gnome_extension: Cell<bool>,
     ui: RefCell<Option<Rc<Ui>>>,
     tx: Sender<AppAction>,
     save_source: RefCell<Option<glib::SourceId>>,
@@ -55,6 +70,8 @@ impl Controller {
         let backend = overlay::detect_backend();
         let displays = backend.and_then(|b| overlay::list_displays(b).ok()).unwrap_or_default();
         let wayland_session = std::env::var_os("WAYLAND_DISPLAY").is_some();
+        let gnome_session = crate::gnome::is_gnome_session();
+        let gnome_extension = gnome_session && crate::gnome::available();
 
         let css_provider = gtk4::CssProvider::new();
         ui::theme::apply(&css_provider, config.theme);
@@ -81,6 +98,13 @@ impl Controller {
             hotkey_backend: Cell::new(None),
             hotkey_error: RefCell::new(None),
             tray: RefCell::new(None),
+            tracker: RefCell::new(None),
+            tracker_started: Cell::new(false),
+            tracker_source: Cell::new(None),
+            active_window: RefCell::new(None),
+            active_profile: RefCell::new(None),
+            gnome_session,
+            gnome_extension: Cell::new(gnome_extension),
             ui: RefCell::new(None),
             tx,
             save_source: RefCell::new(None),
@@ -111,16 +135,145 @@ impl Controller {
             follow_available,
             hotkey_backend: self.inner.hotkey_backend.get(),
             hotkey_error: self.inner.hotkey_error.borrow().clone(),
+            active_window: self.inner.active_window.borrow().clone(),
+            active_profile: self.inner.active_profile.borrow().clone(),
+            tracker_source: self.inner.tracker_source.get(),
+            gnome_session: self.inner.gnome_session,
+            gnome_extension: self.inner.gnome_extension.get(),
         }
     }
 
     pub fn bind_ui(&self, ui: Rc<Ui>) {
         *self.inner.ui.borrow_mut() = Some(ui);
-        self.sync_overlay();
+        self.start_tracker();
+        self.reconcile_window_state();
         self.sync_fps();
         self.sync_tray();
         self.sync_hotkeys();
         self.refresh_ui();
+    }
+
+    fn start_tracker(&self) {
+        if self.inner.tracker_started.replace(true) {
+            return;
+        }
+        let (tx, rx) = async_channel::bounded(16);
+        match tracker::spawn(tx) {
+            Some(handle) => {
+                self.inner.tracker_source.set(Some(handle.source));
+                *self.inner.tracker.borrow_mut() = Some(handle);
+                let controller = self.clone();
+                glib::spawn_future_local(async move {
+                    while let Ok(info) = rx.recv().await {
+                        controller.on_active_window(info);
+                    }
+                });
+            }
+            None => {
+                self.inner.tracker_source.set(None);
+            }
+        }
+    }
+
+    fn restart_tracker(&self) {
+        *self.inner.tracker.borrow_mut() = None;
+        self.inner.tracker_started.set(false);
+        *self.inner.active_window.borrow_mut() = None;
+        self.start_tracker();
+        self.reconcile_window_state();
+    }
+
+    fn on_active_window(&self, info: ActiveWindow) {
+        if self.inner.active_window.borrow().as_ref() == Some(&info) {
+            return;
+        }
+        *self.inner.active_window.borrow_mut() = Some(info);
+        self.reconcile_window_state();
+    }
+
+    /// Recompute profile matching, overlay visibility, and the settings UI
+    /// after focus, profile, or auto-hide settings change.
+    fn reconcile_window_state(&self) {
+        let (self_focused, profile_match) = {
+            let cfg = self.inner.config.borrow();
+            let window = self.inner.active_window.borrow();
+            match window.as_ref() {
+                Some(info) if info.is_self_window() => (true, None),
+                Some(info) => (
+                    false,
+                    cfg.profiles
+                        .iter()
+                        .position(|profile| {
+                            profile.matches(&info.class, &info.title, &info.process)
+                        }),
+                ),
+                None => (false, None),
+            }
+        };
+        let auto_switch = self.inner.config.borrow().auto_switch_profiles;
+        // Keep the profile that was active before the settings window took
+        // focus, so style edits still land in the game profile being tuned.
+        if !self_focused || !auto_switch {
+            let next_active = if auto_switch { profile_match } else { None };
+            *self.inner.active_profile.borrow_mut() = next_active;
+        }
+        self.sync_overlay();
+        self.sync_tray();
+        self.refresh_ui();
+    }
+
+    fn effective_style_position(&self, cfg: &Config) -> (Style, Position) {
+        if cfg.auto_switch_profiles {
+            if let Some(index) = *self.inner.active_profile.borrow() {
+                if let Some(profile) = cfg.profiles.get(index) {
+                    return (profile.style.clone(), profile.position.clone());
+                }
+            }
+        }
+        (cfg.style.clone(), cfg.position.clone())
+    }
+
+    fn auto_visible(&self, cfg: &Config) -> bool {
+        if !cfg.auto_hide_unmatched && !cfg.auto_hide_not_fullscreen {
+            return true;
+        }
+        let window = self.inner.active_window.borrow();
+        let Some(info) = window.as_ref() else {
+            // Without focus information there is nothing reliable to hide on.
+            return true;
+        };
+        if info.is_self_window() {
+            return true;
+        }
+        let mut visible = true;
+        if cfg.auto_hide_unmatched && !cfg.profiles.is_empty() {
+            let matches = cfg
+                .profiles
+                .iter()
+                .any(|profile| profile.matches(&info.class, &info.title, &info.process));
+            if !matches {
+                visible = false;
+            }
+        }
+        if cfg.auto_hide_not_fullscreen && !info.fullscreen {
+            visible = false;
+        }
+        visible
+    }
+
+    fn mirror_edit_to_profile(&self, cfg: &mut Config) {
+        let Some(index) = *self.inner.active_profile.borrow() else {
+            return;
+        };
+        if !cfg.auto_switch_profiles {
+            return;
+        }
+        let style = cfg.style.clone();
+        let position = cfg.position.clone();
+        if let Some(profile) = cfg.profiles.get_mut(index) {
+            profile.style = style;
+            profile.position = position;
+        }
     }
 
     pub fn refresh_ui(&self) {
@@ -227,6 +380,7 @@ impl Controller {
         {
             let mut cfg = self.inner.config.borrow_mut();
             f(&mut cfg.style);
+            self.mirror_edit_to_profile(&mut cfg);
         }
         self.schedule_save();
         self.sync_overlay();
@@ -237,6 +391,7 @@ impl Controller {
         {
             let mut cfg = self.inner.config.borrow_mut();
             cfg.style.crosshair = source.to_string();
+            self.mirror_edit_to_profile(&mut cfg);
         }
         self.schedule_save();
         self.sync_overlay();
@@ -265,6 +420,7 @@ impl Controller {
         {
             let mut cfg = self.inner.config.borrow_mut();
             cfg.position.display = display;
+            self.mirror_edit_to_profile(&mut cfg);
         }
         self.schedule_save();
         self.sync_overlay();
@@ -279,6 +435,7 @@ impl Controller {
                 return;
             }
             cfg.position.mode = mode;
+            self.mirror_edit_to_profile(&mut cfg);
         }
         self.schedule_save();
         self.sync_overlay();
@@ -289,6 +446,7 @@ impl Controller {
         {
             let mut cfg = self.inner.config.borrow_mut();
             f(&mut cfg.position);
+            self.mirror_edit_to_profile(&mut cfg);
         }
         self.schedule_save();
         self.sync_overlay();
@@ -362,11 +520,183 @@ impl Controller {
             let crosshair = cfg.style.crosshair.clone();
             cfg.style = Style::default();
             cfg.style.crosshair = crosshair;
+            self.mirror_edit_to_profile(&mut cfg);
         }
         self.schedule_save();
         self.sync_overlay();
         self.refresh_ui();
         self.notice("Style reset to defaults.");
+    }
+
+    pub fn set_auto_switch_profiles(&self, enabled: bool) {
+        {
+            let mut cfg = self.inner.config.borrow_mut();
+            cfg.auto_switch_profiles = enabled;
+        }
+        self.schedule_save();
+        self.reconcile_window_state();
+    }
+
+    pub fn set_auto_hide_unmatched(&self, enabled: bool) {
+        {
+            let mut cfg = self.inner.config.borrow_mut();
+            cfg.auto_hide_unmatched = enabled;
+        }
+        self.schedule_save();
+        self.reconcile_window_state();
+    }
+
+    pub fn set_auto_hide_not_fullscreen(&self, enabled: bool) {
+        {
+            let mut cfg = self.inner.config.borrow_mut();
+            cfg.auto_hide_not_fullscreen = enabled;
+        }
+        self.schedule_save();
+        self.reconcile_window_state();
+    }
+
+    pub fn add_profile(&self, name: &str, class: &str, title: &str, process: &str) {
+        let window = self.inner.active_window.borrow().clone();
+        let mut class = class.trim().to_string();
+        let title = title.trim().to_string();
+        let mut process = process.trim().to_string();
+        if class.is_empty() && title.is_empty() && process.is_empty() {
+            if let Some(info) = window.as_ref().filter(|info| !info.is_self_window()) {
+                class = info.class.trim().to_string();
+                process = info.process.trim().to_string();
+            }
+        }
+        if class.is_empty() && title.is_empty() && process.is_empty() {
+            self.notice(
+                "Focus the game first, or enter a window class, title, or process name to match.",
+            );
+            return;
+        }
+        let mut name = name.trim().to_string();
+        if name.is_empty() {
+            name = window
+                .as_ref()
+                .filter(|info| !info.is_self_window())
+                .and_then(|info| {
+                    let title = info.title.trim();
+                    if !title.is_empty() {
+                        Some(title.chars().take(32).collect::<String>())
+                    } else if !info.class.trim().is_empty() {
+                        Some(info.class.trim().to_string())
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or_else(|| {
+                    format!("Profile {}", self.inner.config.borrow().profiles.len() + 1)
+                });
+        }
+        let mut cfg = self.inner.config.borrow_mut();
+        if cfg
+            .profiles
+            .iter()
+            .any(|profile| profile.name.eq_ignore_ascii_case(&name))
+        {
+            drop(cfg);
+            self.notice(format!("A profile named \"{name}\" already exists."));
+            return;
+        }
+        let style = cfg.style.clone();
+        let position = cfg.position.clone();
+        cfg.profiles.push(Profile {
+            name: name.clone(),
+            class,
+            title,
+            process,
+            style,
+            position,
+        });
+        drop(cfg);
+        self.schedule_save();
+        self.reconcile_window_state();
+        self.notice(format!("Saved profile \"{name}\"."));
+    }
+
+    pub fn remove_profile(&self, index: usize) {
+        let removed = {
+            let mut cfg = self.inner.config.borrow_mut();
+            if index < cfg.profiles.len() {
+                Some(cfg.profiles.remove(index))
+            } else {
+                None
+            }
+        };
+        let Some(profile) = removed else {
+            return;
+        };
+        {
+            let mut active = self.inner.active_profile.borrow_mut();
+            if let Some(current) = *active {
+                if current == index {
+                    *active = None;
+                } else if current > index {
+                    *active = Some(current - 1);
+                }
+            }
+        }
+        self.schedule_save();
+        self.reconcile_window_state();
+        self.notice(format!("Deleted profile \"{}\".", profile.name));
+    }
+
+    pub fn load_profile(&self, index: usize) {
+        let profile = self.inner.config.borrow().profiles.get(index).cloned();
+        let Some(profile) = profile else {
+            return;
+        };
+        {
+            let mut cfg = self.inner.config.borrow_mut();
+            cfg.style = profile.style.clone();
+            cfg.position = profile.position.clone();
+            if cfg.auto_switch_profiles {
+                *self.inner.active_profile.borrow_mut() = Some(index);
+            }
+        }
+        self.schedule_save();
+        self.sync_overlay();
+        self.refresh_ui();
+        self.notice(format!("Loaded profile \"{}\" into the editor.", profile.name));
+    }
+
+    pub fn update_profile_from_current(&self, index: usize) {
+        let updated = {
+            let mut cfg = self.inner.config.borrow_mut();
+            let style = cfg.style.clone();
+            let position = cfg.position.clone();
+            if let Some(profile) = cfg.profiles.get_mut(index) {
+                profile.style = style;
+                profile.position = position;
+                Some(profile.name.clone())
+            } else {
+                None
+            }
+        };
+        let Some(name) = updated else {
+            return;
+        };
+        self.schedule_save();
+        self.sync_overlay();
+        self.refresh_ui();
+        self.notice(format!("Updated profile \"{name}\" from the current style."));
+    }
+
+    pub fn install_gnome_extension(&self) {
+        match crate::gnome::install_extension() {
+            Ok(message) => {
+                self.inner.gnome_extension.set(crate::gnome::available());
+                if self.inner.gnome_extension.get() {
+                    self.restart_tracker();
+                }
+                self.notice(message);
+                self.refresh_ui();
+            }
+            Err(err) => self.notice(format!("Could not install GNOME extension: {err}")),
+        }
     }
 
     pub fn show_about(&self) {
@@ -382,13 +712,20 @@ impl Controller {
     // -----------------------------------------------------------------------
 
     fn sync_overlay(&self) {
-        let cfg = self.inner.config.borrow();
         let backend = self.inner.backend;
-        let visible = cfg.overlay_on;
-        let spec = OverlaySpec::new(cfg.style.clone(), cfg.position.clone(), cfg.show_on_all_displays);
-        drop(cfg);
+        let (master, visible, spec) = {
+            let cfg = self.inner.config.borrow();
+            let master = cfg.overlay_on;
+            let visible = self.auto_visible(&cfg);
+            let (style, position) = self.effective_style_position(&cfg);
+            (
+                master,
+                visible,
+                OverlaySpec::new(style, position, cfg.show_on_all_displays),
+            )
+        };
 
-        if !visible {
+        if !master {
             self.shutdown_overlay();
             return;
         }
@@ -435,7 +772,13 @@ impl Controller {
 
     fn sync_fps(&self) {
         let enabled = self.inner.config.borrow().fps.enabled;
-        let Some(backend) = self.inner.backend else {
+        let backend = self.inner.backend.map(|backend| match backend {
+            // The FPS pill is not part of the GNOME extension; use the
+            // XWayland/X11 backend for it on GNOME Wayland.
+            Backend::Gnome => Backend::X11,
+            other => other,
+        });
+        let Some(backend) = backend else {
             if let Some(handle) = self.inner.fps.borrow_mut().take() {
                 handle.shutdown();
             }

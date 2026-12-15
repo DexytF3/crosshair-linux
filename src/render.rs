@@ -1,5 +1,5 @@
 use crate::assets;
-use crate::model::{hex_to_rgba, Style};
+use crate::model::{hex_to_rgba, CrosshairShape, Style};
 use std::path::{Path, PathBuf};
 use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
@@ -12,9 +12,17 @@ const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
 pub enum Source {
     Svg(String),
     File(PathBuf),
+    Shape(CrosshairShape),
 }
 
 impl Source {
+    pub fn from_style(style: &Style) -> Self {
+        if style.is_parametric() {
+            return Self::Shape(style.shape.clone());
+        }
+        Self::from_config(&style.crosshair)
+    }
+
     pub fn from_config(value: &str) -> Self {
         if let Some(name) = value.strip_prefix("builtin:") {
             if let Some(svg) = assets::builtin_svg(name) {
@@ -34,6 +42,7 @@ impl Source {
     pub fn label(&self) -> String {
         match self {
             Self::Svg(_) => "Built-in crosshair".to_string(),
+            Self::Shape(_) => "Custom shape".to_string(),
             Self::File(path) => path
                 .file_name()
                 .and_then(|n| n.to_str())
@@ -170,6 +179,7 @@ pub fn load_source(source: &Source, size: u32) -> Option<Pixmap> {
     match source {
         Source::Svg(svg) => render_svg(svg, size),
         Source::File(path) => load_file(path, size),
+        Source::Shape(shape) => render_svg(&shape.to_svg(), size),
     }
 }
 
@@ -782,6 +792,40 @@ mod tests {
         assert!(tree.is_ok());
         let pl = render(&Source::Svg(svg), &RenderOptions::from_style(&Style::default(), 64));
         assert!(pl.data().chunks_exact(4).any(|p| p[3] > 0));
+    }
+
+    #[test]
+    fn parametric_shape_uses_style_parameters() {
+        let mut style = Style::default();
+        style.crosshair = crate::model::PARAMETRIC_CROSSHAIR.to_string();
+        style.size = 64;
+        let center = |pixmap: &Pixmap| {
+            let index = ((32 * 64 + 32) * 4) as usize + 3;
+            pixmap.data()[index]
+        };
+
+        let with_dot = render(
+            &Source::from_style(&style),
+            &RenderOptions::from_style(&style, 64),
+        );
+        assert!(center(&with_dot) > 0, "center dot was not rendered");
+
+        style.shape.dot_radius = 0.0;
+        style.shape.gap = 8.0;
+        style.shape.arm_length = 4.0;
+        let open_center = render(
+            &Source::from_style(&style),
+            &RenderOptions::from_style(&style, 64),
+        );
+        assert_eq!(
+            center(&open_center),
+            0,
+            "center stayed filled with the dot disabled"
+        );
+        assert!(
+            open_center.data().chunks_exact(4).any(|p| p[3] > 0),
+            "arms disappeared"
+        );
     }
 
     #[test]

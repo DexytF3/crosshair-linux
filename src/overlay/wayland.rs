@@ -303,7 +303,7 @@ impl WaylandOverlay {
         let _ = &entry.output_name;
 
         let pixmap = render::render(
-            &Source::from_config(&self.spec.style.crosshair),
+            &Source::from_style(&self.spec.style),
             &RenderOptions::from_style(&self.spec.style, buffer_width),
         );
         let pixels = render::pixmap_to_bgra(&pixmap);

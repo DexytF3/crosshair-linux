@@ -224,7 +224,7 @@ impl X11Overlay {
     fn render_image(&mut self) {
         let size = self.spec.style.clamped_size();
         let pixmap = render::render(
-            &Source::from_config(&self.spec.style.crosshair),
+            &Source::from_style(&self.spec.style),
             &RenderOptions::from_style(&self.spec.style, size),
         );
         self.image = if self

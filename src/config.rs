@@ -61,9 +61,23 @@ mod tests {
         cfg.position.mode = crate::model::PositionMode::Pixel;
         cfg.position.x = 42;
         cfg.theme = crate::model::Theme::Amoled;
+        cfg.style.crosshair = crate::model::PARAMETRIC_CROSSHAIR.to_string();
+        cfg.style.shape.gap = 7.5;
+        cfg.profiles.push(crate::model::Profile {
+            name: "Test game".to_string(),
+            class: "test-game".to_string(),
+            title: String::new(),
+            process: "test-game".to_string(),
+            style: cfg.style.clone(),
+            position: cfg.position.clone(),
+        });
+        cfg.auto_switch_profiles = true;
+        cfg.auto_hide_not_fullscreen = true;
         let text = toml::to_string_pretty(&cfg).unwrap();
         let back: Config = toml::from_str(&text).unwrap();
         assert_eq!(cfg, back);
+        assert!(back.style.is_parametric());
+        assert_eq!(back.style.shape.gap, 7.5);
     }
 
     #[test]

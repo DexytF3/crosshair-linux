@@ -89,6 +89,7 @@ pub fn spawn(
     let thread_name = match backend {
         Backend::X11 => "crosshair-fps-x11",
         Backend::Wayland => "crosshair-fps-wayland",
+        Backend::Gnome => "crosshair-fps-gnome",
     };
     std::thread::Builder::new()
         .name(thread_name.to_string())
@@ -96,6 +97,7 @@ pub fn spawn(
             let result = match backend {
                 Backend::X11 => x11_run(rx, spec, enabled),
                 Backend::Wayland => wayland_run(rx, spec, enabled),
+                Backend::Gnome => Ok(()),
             };
             if let Err(err) = result {
                 eprintln!("crosshair-linux: FPS counter failed: {err}");

@@ -11,7 +11,7 @@
     <link rel="canonical" href="https://dexytf3.github.io/crosshair-linux/" />
     <meta
       name="description"
-      content="A minimal, click-through crosshair overlay for Linux. Rust and GTK4, with 28 built-in designs, custom SVG and PNG import, an FPS pill, and native X11 and Wayland support."
+      content="A minimal, click-through crosshair overlay for Linux. Rust and GTK4, with 28 built-in designs, a parametric custom shape, per-game profiles, auto-hide, an FPS pill, and native X11, Wayland, and GNOME support."
     />
     <meta name="theme-color" content="#0b0a10" />
     <meta property="og:title" content="Crosshair Linux: a native crosshair overlay" />
@@ -170,7 +170,7 @@
           <div class="manifest">
             <div class="manifest-copy">
               <p>
-                Crosshair Linux is one native binary. The settings window is GTK4; the crosshair is a click-through surface the compositor draws over the game.
+                One native binary. GTK4 settings; a click-through surface over the game.
               </p>
             </div>
             <dl class="spec-list">
@@ -180,7 +180,7 @@
               </div>
               <div class="spec-row">
                 <dt>Overlay</dt>
-                <dd>X11, XWayland, and wlr-layer-shell Wayland.</dd>
+                <dd>X11, XWayland, wlr-layer-shell Wayland, and the GNOME Shell extension.</dd>
               </div>
               <div class="spec-row">
                 <dt>Footprint</dt>
@@ -200,7 +200,7 @@
           <div class="section-head">
             <h2>One window,<br />every setting.</h2>
             <p class="section-lede">
-              Position, size, hue, rotation, opacity, and FPS, saved as you go.
+              Position, shape, profiles, and FPS, saved as you go.
             </p>
           </div>
           <div class="features">
@@ -212,7 +212,7 @@
                 </svg>
               </div>
               <h3>Click-through by default</h3>
-              <p>It sits above the game and ignores the mouse.</p>
+              <p>Above the game, ignores the mouse.</p>
             </article>
             <article class="feature">
               <div class="feature-icon" aria-hidden="true">
@@ -232,7 +232,29 @@
                 </svg>
               </div>
               <h3>A designer in the app</h3>
-              <p>Draw, name, and save a crosshair in the settings window.</p>
+              <p>Draw and save a crosshair, or tune it live.</p>
+            </article>
+            <article class="feature">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="3.5" y="4" width="17" height="14" rx="2" />
+                  <path d="M3.5 9h17M7 20h10M8 16.5V18M16 16.5V18" />
+                  <circle cx="12" cy="12.5" r="1.4" fill="currentColor" stroke="none" />
+                </svg>
+              </div>
+              <h3>Profiles per game</h3>
+              <p>Match by window class, title, or process.</p>
+            </article>
+            <article class="feature">
+              <div class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M3 12s3.5-5.5 9-5.5S21 12 21 12s-3.5 5.5-9 5.5S3 12 3 12Z" />
+                  <path d="m4 4 16 16" />
+                  <circle cx="12" cy="12" r="2" />
+                </svg>
+              </div>
+              <h3>Hides itself</h3>
+              <p>Off desktop windows, menus, and non-fullscreen apps.</p>
             </article>
             <article class="feature">
               <div class="feature-icon" aria-hidden="true">
@@ -252,7 +274,7 @@
                 </svg>
               </div>
               <h3>Every display</h3>
-              <p>Centre, offset, or show it on every monitor. Follow-cursor is X11-only.</p>
+              <p>Centre, offset, or every monitor. Follow is X11-only.</p>
             </article>
             <article class="feature">
               <div class="feature-icon" aria-hidden="true">
@@ -262,7 +284,7 @@
                 </svg>
               </div>
               <h3>Tray and hotkey</h3>
-              <p><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> hides it by default. Rebind in Settings; the tray brings it back.</p>
+              <p><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> toggles it. Rebind in Settings; the tray brings it back.</p>
             </article>
           </div>
         </div>
@@ -272,7 +294,7 @@
         <div class="container">
           <div class="library-head">
             <h2>Start with a shape, then make it yours.</h2>
-            <p>All 28 built-in designs ship with the app, plus SVG and PNG import.</p>
+            <p>All 28 built-in designs, plus SVG and PNG import.</p>
           </div>
           <div class="library" aria-label="A selection of built-in crosshairs">
             <div class="tile" title="Cross" role="img" aria-label="Cross"><span class="tile-icon" style="--icon: url('assets/crosshairs/cross.svg')"></span></div>
@@ -301,9 +323,9 @@
               Cream, light, dark, and AMOLED palettes. The preview updates as you drag; every change is saved.
             </p>
             <ul class="shot-points">
-              <li>Live preview with size, hue, rotation, and opacity.</li>
-              <li>Built-in picker and your imported crosshairs.</li>
-              <li>FPS pill and position controls in the same window.</li>
+              <li>Live preview for every style control.</li>
+              <li>Gap, arm length, thickness, and dot controls.</li>
+              <li>Profiles, auto-hide, FPS, and position.</li>
             </ul>
           </div>
           <figure class="shot-figure">
@@ -329,7 +351,10 @@
               Clone and run the installer. It uses a compiled binary when present, otherwise builds one with Cargo.
             </p>
             <p class="install-note">
-              Needs GTK 4.10+. Source builds also need Rust 1.85+ and GTK development headers. Sway, Hyprland, and KWin use the native overlay; GNOME uses XWayland.
+              Needs GTK 4.10+. Source builds also need Rust 1.85+ and GTK development headers. Sway, Hyprland, and KWin use the native overlay; GNOME uses the bundled Shell extension (or XWayland until it is installed).
+            </p>
+            <p class="install-note">
+              On GNOME Wayland, install the extension from Settings, then log out and back in.
             </p>
             <details class="install-details">
               <summary>Build dependencies</summary>

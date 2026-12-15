@@ -35,7 +35,7 @@ pub fn texture_from_pixmap(pixmap: &Pixmap) -> gdk::Texture {
 /// Render the full styled crosshair for the settings preview.
 pub fn preview_texture(style: &Style, size: u32) -> gdk::Texture {
     let pixmap = render::render(
-        &Source::from_config(&style.crosshair),
+        &Source::from_style(style),
         &RenderOptions::from_style(style, size),
     );
     texture_from_pixmap(&pixmap)
@@ -66,6 +66,9 @@ pub fn thumbnail(
 
 /// Human-readable label for a crosshair source.
 pub fn label_for_source(source: &str) -> String {
+    if source == crate::model::PARAMETRIC_CROSSHAIR {
+        return "Custom shape".to_string();
+    }
     if let Some(name) = source.strip_prefix("builtin:") {
         return assets::pretty_name(name);
     }
