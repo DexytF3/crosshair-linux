@@ -1835,7 +1835,15 @@ pub fn refresh(controller: &Controller, ui: &Rc<Ui>) {
         .and_then(|index| config.profiles.get(index))
         .map(|profile| profile.name.as_str());
     if let Some(name) = active_name {
-        status.push_str(&format!(" Active profile: {name}."));
+        let self_focused = snapshot
+            .active_window
+            .as_ref()
+            .is_some_and(|window| window.is_self_window());
+        if self_focused {
+            status.push_str(&format!(" Editing profile: {name}."));
+        } else {
+            status.push_str(&format!(" Active profile: {name}."));
+        }
     } else if config.auto_switch_profiles && !config.profiles.is_empty() {
         status.push_str(" No profile matches the focused window.");
     }

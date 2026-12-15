@@ -51,6 +51,10 @@ struct ControllerInner {
     tracker_source: Cell<Option<&'static str>>,
     active_window: RefCell<Option<ActiveWindow>>,
     active_profile: RefCell<Option<usize>>,
+    /// True when a profile was explicitly loaded for editing while the
+    /// settings window is focused, so focus changes inside Settings do not
+    /// discard it.
+    profile_pinned: Cell<bool>,
     gnome_session: bool,
     gnome_extension: Cell<bool>,
     ui: RefCell<Option<Rc<Ui>>>,
@@ -103,6 +107,7 @@ impl Controller {
             tracker_source: Cell::new(None),
             active_window: RefCell::new(None),
             active_profile: RefCell::new(None),
+            profile_pinned: Cell::new(false),
             gnome_session,
             gnome_extension: Cell::new(gnome_extension),
             ui: RefCell::new(None),
@@ -211,11 +216,19 @@ impl Controller {
             }
         };
         let auto_switch = self.inner.config.borrow().auto_switch_profiles;
-        // Keep the profile that was active before the settings window took
-        // focus, so style edits still land in the game profile being tuned.
-        if !self_focused || !auto_switch {
-            let next_active = if auto_switch { profile_match } else { None };
-            *self.inner.active_profile.borrow_mut() = next_active;
+        if self_focused {
+            // Keep a profile that was loaded from the list for editing, but do
+            // not carry the game's matched profile into Settings; that would
+            // preview the profile in the overlay while the controls show the
+            // base style.
+            if !auto_switch || !self.inner.profile_pinned.get() {
+                *self.inner.active_profile.borrow_mut() = None;
+                self.inner.profile_pinned.set(false);
+            }
+        } else {
+            self.inner.profile_pinned.set(false);
+            *self.inner.active_profile.borrow_mut() =
+                if auto_switch { profile_match } else { None };
         }
         self.sync_overlay();
         self.sync_tray();
@@ -533,6 +546,9 @@ impl Controller {
             let mut cfg = self.inner.config.borrow_mut();
             cfg.auto_switch_profiles = enabled;
         }
+        if !enabled {
+            self.inner.profile_pinned.set(false);
+        }
         self.schedule_save();
         self.reconcile_window_state();
     }
@@ -603,6 +619,8 @@ impl Controller {
         }
         let style = cfg.style.clone();
         let position = cfg.position.clone();
+        let auto_switch = cfg.auto_switch_profiles;
+        let index = cfg.profiles.len();
         cfg.profiles.push(Profile {
             name: name.clone(),
             class,
@@ -612,6 +630,10 @@ impl Controller {
             position,
         });
         drop(cfg);
+        if auto_switch {
+            *self.inner.active_profile.borrow_mut() = Some(index);
+            self.inner.profile_pinned.set(true);
+        }
         self.schedule_save();
         self.reconcile_window_state();
         self.notice(format!("Saved profile \"{name}\"."));
@@ -634,6 +656,7 @@ impl Controller {
             if let Some(current) = *active {
                 if current == index {
                     *active = None;
+                    self.inner.profile_pinned.set(false);
                 } else if current > index {
                     *active = Some(current - 1);
                 }
@@ -655,6 +678,9 @@ impl Controller {
             cfg.position = profile.position.clone();
             if cfg.auto_switch_profiles {
                 *self.inner.active_profile.borrow_mut() = Some(index);
+                self.inner.profile_pinned.set(true);
+            } else {
+                self.inner.profile_pinned.set(false);
             }
         }
         self.schedule_save();
@@ -679,6 +705,10 @@ impl Controller {
         let Some(name) = updated else {
             return;
         };
+        if self.inner.config.borrow().auto_switch_profiles {
+            *self.inner.active_profile.borrow_mut() = Some(index);
+            self.inner.profile_pinned.set(true);
+        }
         self.schedule_save();
         self.sync_overlay();
         self.refresh_ui();

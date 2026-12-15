@@ -173,10 +173,10 @@ overlay switches to the matching profile while that window is focused. **Hide
 outside profiles** keeps the crosshair hidden when no profile matches, and
 **Hide when not fullscreen** hides it for desktop windows and menus. The
 settings window itself is always exempt so you can tune the crosshair while the
-overlay is visible; the last active profile stays selected there, so edits go to
-the game you were just playing. The **Hide outside profiles** switch does
-nothing until at least one profile exists, so the overlay is never hidden by an
-empty list.
+overlay is visible. With **Switch profiles automatically** on, choose **Load** on
+a profile to edit it; while it is loaded, style and position edits are mirrored
+into that profile. The **Hide outside profiles** switch does nothing until at
+least one profile exists, so the overlay is never hidden by an empty list.
 
 Focus tracking uses `_NET_ACTIVE_WINDOW` on X11 and XWayland, and the GNOME
 extension on GNOME Wayland. Other Wayland sessions can only see XWayland windows,
