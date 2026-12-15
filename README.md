@@ -90,8 +90,9 @@ cd crosshair-linux
 ./install.sh
 ```
 
-If no compiled binary exists, `install.sh` builds a release binary for you
-(requires Rust and the build dependencies listed below).
+`install.sh` uses an existing release build, falls back to a debug build, and
+otherwise builds a release binary for you (requires Rust and the build
+dependencies listed below).
 
 The installer places everything under `~/.local`:
 

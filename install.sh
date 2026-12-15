@@ -7,8 +7,8 @@
 #   ./install.sh --uninstall    Remove the installed files
 #   ./install.sh --help         Show this help
 #
-# The installer copies the compiled binary, the icon (when present) and an
-# application menu shortcut. It never touches your existing settings.
+# The installer uses the compiled binary (or builds one), the icon (when
+# present), and an app shortcut. It never touches your existing settings.
 #
 set -euo pipefail
 
