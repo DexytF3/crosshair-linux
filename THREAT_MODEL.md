@@ -263,8 +263,9 @@ user. No privilege boundary is crossed by the app at runtime.
 
 ## 7. Recommended hardening
 
-These are defense-in-depth changes, not confirmed vulnerabilities. H1 and H2
-are implemented; the remaining items are open.
+These are defense-in-depth changes, not confirmed vulnerabilities. H1–H7 are
+implemented, except the release-checksum part of H5, which applies when the
+first release binary is published.
 
 - **H1 — Deny external image references in SVG parsing. ✅ Implemented.** In
   `render_svg`, a custom `usvg::Options` replaces the string resolver with one
@@ -275,33 +276,37 @@ are implemented; the remaining items are open.
   rejects non-regular files (FIFO, device, socket), refuses anything over
   8 MiB, and reads through `take(limit + 1)`. Tests cover `/dev/null`, an
   oversized regular file, and a file exactly at the limit.
-- **H3 — Avoid following links on writes.** Create designer files and imported
-  copies with `OpenOptions::new().create_new(true)` (or verify
-  `symlink_metadata` is not a symlink) for both the SVG and its `.toml` sidecar.
-  This closes the same-account link-redirection case in T8.
-- **H4 — Make the installer path handling strict.** Quote/escape `$BIN_DEST` in
-  `Exec=`/`TryExec=` (desktop-entry escaping, not shell quoting), require
-  `PREFIX` to be an absolute path, refuse empty or `/` exceptions explicitly,
-  and validate `BINDIR`/`APPDIR`/`ICONDIR` before `mkdir`/`rm`/`install`. Keep
-  `--uninstall` limited to paths that look like the app's own files.
-- **H5 — Add dependency and release checks.** Run `cargo audit` or `cargo deny`
-  in CI (or a scheduled job), enable Dependabot for Cargo, build with
-  `cargo build --release --locked`, and publish a SHA-256 checksum with any
-  release artifact. Track `ksni` for a release that uses zbus 6; the current
-  advisories are unmaintained-crate warnings with no known exploit.
-- **H6 — Document X11 authority.** State in the README/security notes that any
-  process with access to an X11 display can synthesize input and observe
-  windows, so the global hotkey and overlay are not isolated on X11. Wayland's
-  portal/layer-shell path is the isolated configuration.
-- **H7 — Prefer `OwnedFd::try_clone` over raw `dup`.** The three `unsafe`
-  `libc::dup` blocks (`src/overlay/x11.rs`, `src/overlay/fps.rs`,
-  `src/hotkeys.rs`) can use the standard library's safe `BorrowedFd` cloning,
-  reducing the unsafe surface. `glib::ffi::g_source_remove` in
+- **H3 — Avoid following links on writes. ✅ Implemented.** Designer saves,
+  imports, and the config temp file are created with
+  `OpenOptions::new().create_new(true)`, so a pre-planted symlink is refused
+  instead of followed (`write_new` in `src/ui/gallery.rs`, with a regression
+  test). This closes the same-account link-redirection case in T8.
+- **H4 — Make the installer path handling strict. ✅ Implemented.**
+  `install.sh` requires `PREFIX`/`BINDIR`/`APPDIR`/`ICONDIR` to be absolute
+  paths without `..` components, refuses `/`, escapes `$BIN_DEST` for the
+  desktop entry and quotes `Exec=`, and applies the same validation to
+  `--uninstall` before any `rm`.
+- **H5 — Add dependency and release checks. ✅ Implemented (CI/audit/updates);
+  release checksum pending.** CI (`.github/workflows/ci.yml`) runs
+  `cargo test --locked` and `cargo build --release --locked` on every push and
+  pull request; a scheduled workflow (`.github/workflows/audit.yml`) runs
+  `cargo audit` weekly; Dependabot proposes Cargo and Actions updates weekly.
+  Publishing a SHA-256 checksum with any release artifact still applies when
+  the first release binary is published. Track `ksni` for a release that uses
+  zbus 6; the current advisories are unmaintained-crate warnings with no known
+  exploit.
+- **H6 — Document X11 authority. ✅ Implemented.** The README (How it works →
+  Hotkeys) and §8 above state that any process with access to an X11 display
+  can synthesize input and observe windows, so the global hotkey and overlay
+  are not isolated on X11. Wayland's portal/layer-shell path is the isolated
+  configuration.
+- **H7 — Prefer `OwnedFd::try_clone` over raw `dup`. ✅ Implemented.** The
+  three `unsafe` `libc::dup` helpers are gone; callers use the safe
+  `AsFd::try_clone_to_owned`. `glib::ffi::g_source_remove` in
   `src/app/controller.rs` and `src/ui/window.rs` is deliberate; keep the
   comment and consider a small safe wrapper with tests.
 
-Suggested order for the remainder: H4 (root-run installer), then H3/H5/H7 as
-routine maintenance.
+All items above are implemented; re-open on the triggers in §9.
 
 ---
 

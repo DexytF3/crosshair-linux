@@ -487,7 +487,7 @@ mod x11 {
     use calloop::channel::{Channel, Event as ChannelEvent};
     use calloop::generic::Generic;
     use calloop::{EventLoop, Interest, Mode, PostAction};
-    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+    use std::os::fd::AsFd;
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{self, ConnectionExt as _, GrabMode, Keycode, Window};
     use x11rb::protocol::Event;
@@ -531,7 +531,7 @@ mod x11 {
         let handle = event_loop.handle();
         let signal = event_loop.get_signal();
 
-        let fd = duplicate_fd(listener.conn.stream().as_raw_fd())
+        let fd = listener.conn.stream().as_fd().try_clone_to_owned()
             .map_err(|e| format!("duplicate X11 socket: {e}"))?;
         handle
             .insert_source(
@@ -564,15 +564,6 @@ mod x11 {
             .map_err(|e| format!("run hotkey event loop: {e}"))?;
         listener.unbind();
         Ok(())
-    }
-
-    fn duplicate_fd(fd: i32) -> std::io::Result<OwnedFd> {
-        let new_fd = unsafe { libc::dup(fd) };
-        if new_fd < 0 {
-            Err(std::io::Error::last_os_error())
-        } else {
-            Ok(unsafe { OwnedFd::from_raw_fd(new_fd) })
-        }
     }
 
     fn keycode_has_keysym(

@@ -83,9 +83,9 @@ cd crosshair-linux
 ./install.sh
 ```
 
-`install.sh` uses an existing release build, falls back to a debug build, and
-otherwise builds a release binary for you (requires Rust and the build
-dependencies listed below).
+`install.sh` builds a release binary for you with
+`cargo build --release --locked` (requires Rust and the build dependencies
+listed below). If cargo isn't available, it reuses an existing release build.
 
 The installer places everything under `~/.local`:
 
@@ -211,7 +211,9 @@ cargo build --release
   counter shows the display refresh rate instead of a false measurement. It
   measures display/compositor frames, not the frame rate inside a game.
 - **Hotkeys** — X11 uses passive key grabs; Wayland uses the desktop's
-  `GlobalShortcuts` portal.
+  `GlobalShortcuts` portal. On X11, any process with access to the display can
+  synthesize keys and read windows, so the hotkey is not isolated there; the
+  Wayland portal/layer-shell path is.
 - **Settings** — changes are debounced and saved atomically to TOML.
 
 You can force a backend when needed:

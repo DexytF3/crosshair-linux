@@ -39,6 +39,27 @@ ok()   { echo "${GREEN}✓${RESET} $*"; }
 warn() { echo "${YELLOW}!${RESET} $*"; }
 fail() { echo "${RED}✗${RESET} $*" >&2; exit 1; }
 
+validate_paths() {
+    local dir
+    for dir in "$PREFIX" "$BIN_DIR" "$APPS_DIR" "$ICON_ROOT"; do
+        case "$dir" in
+            /*) ;;
+            *) fail "Install paths must be absolute, got: $dir" ;;
+        esac
+        case "/$dir/" in
+            */../*) fail "Install paths must not contain '..', got: $dir" ;;
+        esac
+        [ "$dir" != "/" ] || fail "Refusing to use / as an install path."
+    done
+}
+
+desktop_escape() {
+    # Escape a path for a desktop entry: \, " and % are special there.
+    local escaped
+    escaped=$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/%/%%/g')
+    printf '%s' "$escaped"
+}
+
 usage() {
     sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
@@ -54,6 +75,7 @@ refresh_caches() {
 }
 
 uninstall() {
+    validate_paths
     info "Removing $APP_NAME"
     rm -f "$BIN_DEST" "$DESKTOP_DEST" "$LEGACY_DESKTOP" \
           "$ICON_PNG_DEST" "$ICON_SVG_DEST" "$LEGACY_ICON_PNG" "$LEGACY_ICON_SVG"
@@ -69,25 +91,23 @@ case "${1:-}" in
     *) fail "Unknown option: $1 (try --help)" ;;
 esac
 
+validate_paths
+
 echo
 echo "${BOLD}  ┼  ${APP_NAME} installer${RESET}"
 echo
 
-# --- Find or build the binary ----------------------------------------------
-if [ -x "$SCRIPT_DIR/target/release/$BIN_NAME" ]; then
-    BIN_SRC="$SCRIPT_DIR/target/release/$BIN_NAME"
-    ok "Using release build"
-elif [ -x "$SCRIPT_DIR/target/debug/$BIN_NAME" ]; then
-    BIN_SRC="$SCRIPT_DIR/target/debug/$BIN_NAME"
-    warn "Release build not found, using debug build"
-elif command -v cargo >/dev/null 2>&1; then
-    info "No compiled binary found — building a release binary…"
-    (cd "$SCRIPT_DIR" && cargo build --release)
-    BIN_SRC="$SCRIPT_DIR/target/release/$BIN_NAME"
+# --- Build (or reuse a release build when cargo is unavailable) ----------
+BIN_SRC="${CARGO_TARGET_DIR:-$SCRIPT_DIR/target}/release/$BIN_NAME"
+if command -v cargo >/dev/null 2>&1; then
+    info "Building a release binary…"
+    (cd "$SCRIPT_DIR" && cargo build --release --locked)
     [ -x "$BIN_SRC" ] || fail "Build finished but $BIN_SRC was not created."
     ok "Build complete"
+elif [ -x "$BIN_SRC" ]; then
+    warn "cargo not found, using the existing release build"
 else
-    fail "No binary found and cargo is not installed. Build the app first: cargo build --release"
+    fail "cargo is not installed and no release binary was found. Build the app first: cargo build --release --locked"
 fi
 
 # --- Install the binary -----------------------------------------------------
@@ -122,8 +142,8 @@ Type=Application
 Name=$APP_NAME
 GenericName=Crosshair Overlay
 Comment=Minimal crosshair overlay for Linux
-Exec=$BIN_DEST
-TryExec=$BIN_DEST
+Exec="$(desktop_escape "$BIN_DEST")"
+TryExec=$(desktop_escape "$BIN_DEST")
 Icon=$ICON_NAME
 Terminal=false
 Categories=Game;

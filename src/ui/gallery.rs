@@ -10,6 +10,7 @@ use glib::object::Cast;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use tiny_skia::Pixmap;
 
@@ -172,6 +173,17 @@ fn unique_path(dir: &Path, slug: &str, extension: &str) -> PathBuf {
     candidate
 }
 
+/// Write a new file, refusing to follow a pre-existing symlink at `path`.
+fn write_new(path: &Path, contents: &[u8]) -> Result<(), String> {
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(|e| format!("create {}: {e}", path.display()))?;
+    file.write_all(contents)
+        .map_err(|e| format!("write {}: {e}", path.display()))
+}
+
 /// Copy an image into the user crosshair folder after checking that it can be
 /// rendered. Returns the paths of the imported files.
 pub fn import_files(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
@@ -212,7 +224,14 @@ pub fn import_files(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
             .unwrap_or("svg")
             .to_ascii_lowercase();
         let destination = unique_path(&custom_dir, &slugify(stem), &extension);
-        fs::copy(path, &destination)
+        let mut source = fs::File::open(path)
+            .map_err(|e| format!("open {}: {e}", path.display()))?;
+        let mut dest = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&destination)
+            .map_err(|e| format!("create {}: {e}", destination.display()))?;
+        std::io::copy(&mut source, &mut dest)
             .map_err(|e| format!("copy {}: {e}", path.display()))?;
         imported.push(destination);
     }
@@ -236,14 +255,13 @@ pub fn save_design(design: &DesignerDesign, display_name: &str) -> Result<PathBu
     if render::load_source(&Source::Svg(svg.clone()), 32).is_none() {
         return Err("The designer output could not be rendered".to_string());
     }
-    fs::write(&path, svg).map_err(|e| format!("write {}: {e}", path.display()))?;
+    write_new(&path, svg.as_bytes())?;
 
     let mut sidecar = design.clone();
     sidecar.name = name.to_string();
     let text = toml::to_string_pretty(&sidecar)
         .map_err(|e| format!("serialize designer settings: {e}"))?;
-    fs::write(path.with_extension("toml"), text)
-        .map_err(|e| format!("write designer sidecar: {e}"))?;
+    write_new(&path.with_extension("toml"), text.as_bytes())?;
     Ok(path)
 }
 
@@ -251,4 +269,40 @@ pub fn save_design(design: &DesignerDesign, display_name: &str) -> Result<PathBu
 pub fn theme_tint(theme: crate::model::Theme) -> [u8; 4] {
     let palette = crate::ui::theme::palette(theme);
     hex_to_rgba(Some(palette.text), [255, 255, 255, 255])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn write_new_refuses_existing_paths_and_symlinks() {
+        let dir = std::env::temp_dir().join(format!(
+            "crosshair-gallery-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let plain = dir.join("plain.svg");
+        write_new(&plain, b"one").unwrap();
+        assert!(
+            write_new(&plain, b"two").is_err(),
+            "overwriting an existing file must be refused"
+        );
+        assert_eq!(fs::read(&plain).unwrap(), b"one");
+
+        #[cfg(unix)]
+        {
+            let target = dir.join("target.txt");
+            fs::write(&target, b"keep").unwrap();
+            std::os::unix::fs::symlink(&target, dir.join("link.svg")).unwrap();
+            assert!(
+                write_new(&dir.join("link.svg"), b"evil").is_err(),
+                "following a symlink must be refused"
+            );
+            assert_eq!(fs::read(&target).unwrap(), b"keep");
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

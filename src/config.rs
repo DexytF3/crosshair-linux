@@ -1,5 +1,6 @@
 use crate::model::Config;
 use std::fs;
+use std::io::Write as _;
 use std::path::PathBuf;
 
 pub fn config_dir() -> PathBuf {
@@ -32,6 +33,9 @@ impl Config {
                 Ok(cfg) => cfg,
                 Err(err) => {
                     eprintln!("crosshair-linux: could not parse {}: {err}", path.display());
+                    // Keep the unreadable file so the next save does not
+                    // silently erase the user's settings.
+                    let _ = fs::copy(&path, path.with_file_name("config.toml.bak"));
                     Config::default()
                 }
             },
@@ -44,7 +48,16 @@ impl Config {
         let path = config_path();
         let text = toml::to_string_pretty(self).map_err(|e| format!("serialize config: {e}"))?;
         let tmp = path.with_extension("toml.tmp");
-        fs::write(&tmp, text).map_err(|e| format!("write {}: {e}", tmp.display()))?;
+        let _ = fs::remove_file(&tmp);
+        {
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp)
+                .map_err(|e| format!("create {}: {e}", tmp.display()))?;
+            file.write_all(text.as_bytes())
+                .map_err(|e| format!("write {}: {e}", tmp.display()))?;
+        }
         fs::rename(&tmp, &path).map_err(|e| format!("rename config: {e}"))?;
         Ok(())
     }

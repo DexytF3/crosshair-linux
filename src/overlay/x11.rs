@@ -13,7 +13,7 @@ use crate::render::{self, RenderOptions, Source};
 use calloop::channel::{Channel, Event as ChannelEvent};
 use calloop::generic::Generic;
 use calloop::{EventLoop, Interest, Mode, PostAction};
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::AsFd;
 use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::xproto::ConnectionExt as _;
 use x11rb::protocol::{randr, shape, xproto};
@@ -540,15 +540,6 @@ impl Drop for X11Overlay {
     }
 }
 
-fn duplicate_fd(fd: i32) -> std::io::Result<OwnedFd> {
-    let new_fd = unsafe { libc::dup(fd) };
-    if new_fd < 0 {
-        Err(std::io::Error::last_os_error())
-    } else {
-        Ok(unsafe { OwnedFd::from_raw_fd(new_fd) })
-    }
-}
-
 pub fn run(rx: Channel<OverlayCommand>, initial: OverlaySpec, visible: bool) -> Result<(), String> {
     let (conn, screen_num) = x11rb::connect(None).map_err(|e| format!("connect to X11: {e}"))?;
     let mut overlay = X11Overlay::new(conn, screen_num)?;
@@ -562,7 +553,7 @@ pub fn run(rx: Channel<OverlayCommand>, initial: OverlaySpec, visible: bool) -> 
     let handle = event_loop.handle();
     let signal = event_loop.get_signal();
 
-    let x_fd = duplicate_fd(overlay.conn.stream().as_raw_fd())
+    let x_fd = overlay.conn.stream().as_fd().try_clone_to_owned()
         .map_err(|e| format!("duplicate X11 socket: {e}"))?;
     handle
         .insert_source(
